@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:tutor_finder/core/data/fake_seed_data.dart';
 import 'package:tutor_finder/features/reviews/domain/review.dart';
 import 'package:tutor_finder/features/reviews/domain/review_repository.dart';
@@ -8,13 +10,26 @@ class InMemoryReviewRepository implements ReviewRepository {
     : _reviews = [...(reviews ?? seedReviews)];
 
   final List<Review> _reviews;
+  final StreamController<void> _changes = StreamController<void>.broadcast();
 
-  @override
-  Future<List<Review>> getReviewsForTutor(String tutorId) async {
+  List<Review> _sortedForTutor(String tutorId) {
     final reviews =
         _reviews.where((review) => review.tutorId == tutorId).toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return List<Review>.unmodifiable(reviews);
+  }
+
+  @override
+  Stream<List<Review>> watchReviewsForTutor(String tutorId) async* {
+    yield _sortedForTutor(tutorId);
+    await for (final _ in _changes.stream) {
+      yield _sortedForTutor(tutorId);
+    }
+  }
+
+  @override
+  Future<List<Review>> getReviewsForTutor(String tutorId) async {
+    return _sortedForTutor(tutorId);
   }
 
   @override
@@ -26,11 +41,13 @@ class InMemoryReviewRepository implements ReviewRepository {
       throw DuplicateReviewException(review.bookingId);
     }
     _reviews.add(review);
+    _changes.add(null);
     return review;
   }
 
   @override
   Future<void> deleteReview(String reviewId) async {
     _reviews.removeWhere((review) => review.id == reviewId);
+    _changes.add(null);
   }
 }

@@ -1,6 +1,12 @@
+import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/bookings/domain/booking.dart';
 
 abstract class BookingRepository {
+  Stream<List<Booking>> watchBookingsForUser({
+    required String userId,
+    required UserRole role,
+  });
+
   Future<List<Booking>> getBookings();
 
   Future<Booking> createBooking({
