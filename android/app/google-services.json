@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "135584893247",
+    "project_id": "tutor-finder-52975",
+    "storage_bucket": "tutor-finder-52975.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:135584893247:android:caba01fdeabbbf88462b8a",
+        "android_client_info": {
+          "package_name": "com.example.tutor_finder"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA9Pfv4D8pzuL3EO_ZCnKmnKwChSFKYaxM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
