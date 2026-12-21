@@ -1,0 +1,7 @@
+[
+  { "id": "s1", "name": "Physics", "type": "school", "gradeLevel": "Grade 11-12" },
+  { "id": "s2", "name": "Chemistry", "type": "school", "gradeLevel": "Grade 11-12" },
+  { "id": "s3", "name": "Mathematics", "type": "school", "gradeLevel": "Grade 9-12" },
+  { "id": "s4", "name": "English Speaking", "type": "skill", "gradeLevel": "All Levels" },
+  { "id": "s5", "name": "Python Programming", "type": "skill", "gradeLevel": "Beginner" }
+]
