@@ -17,29 +17,17 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -58,5 +46,42 @@ class DefaultFirebaseOptions {
     messagingSenderId: '135584893247',
     projectId: 'tutor-finder-52975',
     storageBucket: 'tutor-finder-52975.firebasestorage.app',
+  );
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyC2byYAOaKrcgyWmgNmIa8JnSWxGcRpOFk',
+    appId: '1:135584893247:web:d6ebe33e3f9cbbe4462b8a',
+    messagingSenderId: '135584893247',
+    projectId: 'tutor-finder-52975',
+    authDomain: 'tutor-finder-52975.firebaseapp.com',
+    storageBucket: 'tutor-finder-52975.firebasestorage.app',
+    measurementId: 'G-FLSS68YP95',
+  );
+
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyA1QYFCRw_UNZSkK77369w7YMco5nbrH7Y',
+    appId: '1:135584893247:ios:01feddb48c1d8d63462b8a',
+    messagingSenderId: '135584893247',
+    projectId: 'tutor-finder-52975',
+    storageBucket: 'tutor-finder-52975.firebasestorage.app',
+    iosBundleId: 'com.example.tutorFinder',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyA1QYFCRw_UNZSkK77369w7YMco5nbrH7Y',
+    appId: '1:135584893247:ios:01feddb48c1d8d63462b8a',
+    messagingSenderId: '135584893247',
+    projectId: 'tutor-finder-52975',
+    storageBucket: 'tutor-finder-52975.firebasestorage.app',
+    iosBundleId: 'com.example.tutorFinder',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyC2byYAOaKrcgyWmgNmIa8JnSWxGcRpOFk',
+    appId: '1:135584893247:web:67e9d3975896156a462b8a',
+    messagingSenderId: '135584893247',
+    projectId: 'tutor-finder-52975',
+    authDomain: 'tutor-finder-52975.firebaseapp.com',
+    storageBucket: 'tutor-finder-52975.firebasestorage.app',
+    measurementId: 'G-EDNMQHHZPW',
   );
 }
