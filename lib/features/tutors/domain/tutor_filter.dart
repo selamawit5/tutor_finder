@@ -52,6 +52,20 @@ class TutorFilter {
       (selectedSubjectId == null || subject.id == selectedSubjectId) &&
       (selectedType == null || subject.type == selectedType) &&
       (selectedGrade == null || subject.gradeLevel == selectedGrade);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TutorFilter &&
+          runtimeType == other.runtimeType &&
+          searchQuery == other.searchQuery &&
+          selectedSubjectId == other.selectedSubjectId &&
+          selectedType == other.selectedType &&
+          selectedGrade == other.selectedGrade;
+
+  @override
+  int get hashCode =>
+      Object.hash(searchQuery, selectedSubjectId, selectedType, selectedGrade);
 }
 
 /// Pure search/filter function so it is easy to test without Riverpod.

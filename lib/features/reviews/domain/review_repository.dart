@@ -13,6 +13,9 @@ class DuplicateReviewException implements Exception {
 }
 
 abstract interface class ReviewRepository {
+  /// Watches reviews for a tutor, newest first.
+  Stream<List<Review>> watchReviewsForTutor(String tutorId);
+
   /// Reviews for a tutor, newest first.
   Future<List<Review>> getReviewsForTutor(String tutorId);
 
