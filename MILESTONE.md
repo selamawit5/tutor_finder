@@ -41,9 +41,51 @@
 
 ---
 
-## 4. One Thing Our Group Will Change Before Milestone 2
+# Milestone 2 — Tutor Finder
 
-We will write unit and widget tests inside each feature Pull Request and agree on exact widget constructors and provider interfaces before branching so integration requires fewer last-minute fixes.
+## 1. What Is Done and What Is Not
+
+### Done
+- **Local persistence across restarts:** `drift` SQLite (`CachedTutors` table/DAO) caches tutor profiles for offline fallback and `shared_preferences` (`SharedPrefsFilterRepository`) saves the last search/filter state.
+- **REST web service (`backend/` + `RestSubjectRepository`):** Dart `shelf` REST service serves `/health` and `/subjects`; Flutter client uses `SubjectDto` -> `Subject` mapping and `NetworkException` with loading, error + Retry, and empty states in `FindTutors` and `EditTutorProfile`.
+- **Firebase Auth & Cloud Firestore:** `FirebaseAuthRepository` (`users/{uid}`), `FirestoreTutorRepository` (`tutorProfiles/{uid}`), `FirestoreBookingRepository` (`bookings/{id}`), and `FirestoreReviewRepository` (`reviews/{bookingId}` with atomic rating transactions) all sit behind repository interfaces, protected by `firestore.rules`.
+- **Tests & Coverage:** Data-layer unit tests (using `NativeDatabase.memory()`, `SharedPreferences.setMockInitialValues`, `MockClient`, `firebase_auth_mocks`, `fake_cloud_firestore`, `mocktail`) and main user-flow widget tests all pass.
+- **First pass of Week 14 checklists & `README.md`:** Added and updated `RELEASE.md`, `PRIVACY.md`, `ACCESSIBILITY.md`, and step-by-step `README.md` verified on a clean clone.
+
+### Not Done (Planned for Final Submission)
+- Camera profile photo feature with all permission outcomes handled and tested (User Story 5).
+- Live AI tutor suggestion service behind `AiSuggestionService` with consent & disclosure (User Story 8).
+- `development` and `production` flavours, GitHub Actions CI, integration test, signed release APK, `USER_TEST.md`, and presentation slides.
+
+---
+
+## 2. Who Did What (Real GitHub PRs Authored & Reviewed)
+| Member | Pull Requests Authored | Pull Requests Reviewed |
+|---|---|---|
+| **Selamawit Amare** (`selamawit5`) | PR #16 (`chore/m2-contracts-and-deps`), PR #19 (`feat/firebase-bookings-reviews`), PR #24 (`feat/bookings-ui-flow-release`), PR #__ (`docs/m2-release-and-milestone`) | PR #17, PR #18, PR #20, PR #21, PR #22 |
+| **Melkamu Philipose** (`MelkamuPhilipos`) | PR #17 (`chore/firebase-setup`), PR #21 (`feat/firebase-backend`), PR #25 (`feat/auth-ui-flow-privacy`) | PR #15, PR #16, PR #__ |
+| **Rediet Assefa** (`redietassefa`) | PR #22 (`feat/local-persistence`), PR #23 (`docs/m1-ui-state-audit`), PR #26 (`feat/cached-tutor-repository`) | PR #__ *(must review ≥ 1 PR before tagging `m2`)* |
+| **Tsegaye Shewamare** (`tse-coder`) | PR #15 (`feat/rest-subjects`), PR #18 (`feat/rest-subjects-client`), PR #20 (`feat/rest-ui-and-readme`) | PR #16, PR #19, PR #22, PR #25, PR #__ |
+
+---
+
+
+## 3. Group Self-Score
+
+| Criterion | Score | Evidence |
+|---|---|---|
+| Local persistence correct across restarts | 2 / 2 | Tutor profiles persist in `drift` (`AppDatabase`/`CachedTutorsDao`) and last filters persist in `shared_preferences` (`SharedPrefsFilterRepository`) across full app force-close and restart. |
+| REST and Firebase sources each behind an interface; error and loading states handled | 2 / 2 | `SubjectRepository`, `AuthRepository`, `TutorRepository`, `BookingRepository`, and `ReviewRepository` abstract REST and Firebase sources, with loading indicators, typed `AppException` error + Retry views, and empty states across screens. |
+| Data-layer and flow tests passing | 2 / 2 | Repository unit tests (`drift`, `shared_preferences`, `MockClient`, `firebase_auth_mocks`, `fake_cloud_firestore`) and main user-flow widget tests all pass in the clean-clone run below. |
+| README setup steps work on a TA's machine | 1 / 1 | All `README.md` commands (`backend/` REST server, `flutter pub get`, `flutter analyze --fatal-infos`, `flutter test --coverage`, `flutter run`) succeeded on a fresh clean clone on Flutter `3.47.7`. |
+| Individual oral check (recorded per member) | — / 3 | Scored individually by the TA in the lab (not claimed by the group). |
+| **Group Self-Score** | **7 / 7** | *(Plus TA-scored individual oral check out of 3)* |
+
+---
+
+## 4. One Thing Our Group Will Change Before Final Submission
+
+We will run our clean-clone verification and `firestore.rules` emulator tests earlier in the final week and merge every checklist update incrementally inside each feature PR rather than batching documentation before the tag.
 
 ---
 
