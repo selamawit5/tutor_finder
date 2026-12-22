@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutor_finder/core/data/fake_seed_data.dart';
+import 'package:tutor_finder/core/errors/app_exception.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/bookings/domain/booking.dart';
 import 'package:tutor_finder/features/bookings/presentation/bookings_provider.dart';
+import 'package:tutor_finder/features/tutors/presentation/subject_providers.dart';
+import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 
 class MyBookingsScreen extends ConsumerWidget {
   const MyBookingsScreen({super.key});
@@ -30,7 +33,12 @@ class MyBookingsScreen extends ConsumerWidget {
             ? const Center(child: Text('Please sign in to view your bookings.'))
             : bookingsAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => Center(child: Text('Error: $error')),
+                error: (error, _) => _BookingsErrorView(
+                  message: error is AppException
+                      ? error.message
+                      : 'Could not load your bookings.',
+                  onRetry: () => ref.invalidate(bookingsProvider),
+                ),
                 data: (bookings) {
                   final studentBookings = bookings
                       .where((b) => b.requestedById == currentUser.id)
@@ -62,6 +70,37 @@ class MyBookingsScreen extends ConsumerWidget {
   }
 }
 
+class _BookingsErrorView extends StatelessWidget {
+  const _BookingsErrorView({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _BookingList extends ConsumerWidget {
   const _BookingList({
     required this.bookings,
@@ -73,12 +112,22 @@ class _BookingList extends ConsumerWidget {
   final bool isTutorView;
   final String emptyMessage;
 
-  String _tutorName(String tutorId) {
+  String _tutorName(WidgetRef ref, String tutorId) {
+    final live = ref.watch(tutorByIdProvider(tutorId));
+    if (live != null) return live.name;
     final match = seedTutors.where((t) => t.userId == tutorId);
     return match.isEmpty ? tutorId : match.first.name;
   }
 
-  String _subjectName(String subjectId) {
+  String _subjectName(WidgetRef ref, String subjectId) {
+    final remote = ref.watch(remoteSubjectsProvider).value;
+    if (remote != null) {
+      for (final subject in remote) {
+        if (subject.id == subjectId) return subject.name;
+      }
+    }
+    final live = ref.watch(subjectByIdProvider(subjectId));
+    if (live != null) return live.name;
     final match = seedSubjects.where((s) => s.id == subjectId);
     return match.isEmpty ? subjectId : match.first.name;
   }
@@ -107,6 +156,28 @@ class _BookingList extends ConsumerWidget {
     }
   }
 
+  Future<void> _updateStatus(
+    BuildContext context,
+    WidgetRef ref,
+    String bookingId,
+    BookingStatus status,
+  ) async {
+    try {
+      await ref
+          .read(bookingsProvider.notifier)
+          .updateStatus(bookingId: bookingId, status: status);
+    } on AppException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not update booking status.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (bookings.isEmpty) {
@@ -124,8 +195,8 @@ class _BookingList extends ConsumerWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final booking = bookings[index];
-        final tutorName = _tutorName(booking.tutorId);
-        final subjectName = _subjectName(booking.subjectId);
+        final tutorName = _tutorName(ref, booking.tutorId);
+        final subjectName = _subjectName(ref, booking.subjectId);
 
         return Card(
           child: Padding(
@@ -160,7 +231,9 @@ class _BookingList extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('Subject: $subjectName • ${booking.durationMinutes} min'),
+                Text(
+                  'Subject: $subjectName \u2022 ${booking.durationMinutes} min',
+                ),
                 const SizedBox(height: 2),
                 Text('Time: ${_formatDateTime(booking.start)}'),
                 const SizedBox(height: 10),
@@ -176,40 +249,34 @@ class _BookingList extends ConsumerWidget {
                   Row(
                     children: [
                       FilledButton(
-                        onPressed: () {
-                          ref
-                              .read(bookingsProvider.notifier)
-                              .updateStatus(
-                                bookingId: booking.id,
-                                status: BookingStatus.accepted,
-                              );
-                        },
+                        onPressed: () => _updateStatus(
+                          context,
+                          ref,
+                          booking.id,
+                          BookingStatus.accepted,
+                        ),
                         child: const Text('Accept'),
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton(
-                        onPressed: () {
-                          ref
-                              .read(bookingsProvider.notifier)
-                              .updateStatus(
-                                bookingId: booking.id,
-                                status: BookingStatus.declined,
-                              );
-                        },
+                        onPressed: () => _updateStatus(
+                          context,
+                          ref,
+                          booking.id,
+                          BookingStatus.declined,
+                        ),
                         child: const Text('Decline'),
                       ),
                     ],
                   ),
                 if (isTutorView && booking.status == BookingStatus.accepted)
                   FilledButton(
-                    onPressed: () {
-                      ref
-                          .read(bookingsProvider.notifier)
-                          .updateStatus(
-                            bookingId: booking.id,
-                            status: BookingStatus.completed,
-                          );
-                    },
+                    onPressed: () => _updateStatus(
+                      context,
+                      ref,
+                      booking.id,
+                      BookingStatus.completed,
+                    ),
                     child: const Text('Mark Completed'),
                   ),
               ],

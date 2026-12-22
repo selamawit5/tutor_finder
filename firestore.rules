@@ -1,8 +1,6 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-
     function isSignedIn() {
       return request.auth != null;
     }
@@ -10,7 +8,6 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-
 
     function isTutor(userId) {
       return isOwner(userId)
@@ -79,44 +76,147 @@ service cloud.firestore {
         && (data.photoUrl == null || data.photoUrl is string);
     }
 
+    function validBooking(data, bookingId) {
+      return data.keys().hasAll([
+          'id',
+          'requestedById',
+          'studentName',
+          'tutorId',
+          'subjectId',
+          'start',
+          'durationMinutes',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'requestedById',
+          'studentName',
+          'tutorId',
+          'subjectId',
+          'start',
+          'durationMinutes',
+          'status',
+          'createdAt'
+        ])
+        && data.id == bookingId
+        && data.requestedById is string
+        && data.studentName is string
+        && data.tutorId is string
+        && data.subjectId is string
+        && data.start is timestamp
+        && data.durationMinutes is int
+        && data.durationMinutes > 0
+        && data.status in [
+          'pending', 'accepted', 'declined', 'completed', 'cancelled'
+        ]
+        && data.createdAt is timestamp;
+    }
+
+    function validReview(data, bookingId) {
+      return data.keys().hasAll([
+          'id',
+          'bookingId',
+          'reviewerId',
+          'reviewerName',
+          'tutorId',
+          'rating',
+          'comment',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'bookingId',
+          'reviewerId',
+          'reviewerName',
+          'tutorId',
+          'rating',
+          'comment',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.bookingId == bookingId
+        && data.reviewerId is string
+        && data.reviewerName is string
+        && data.tutorId is string
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.comment is string
+        && data.createdAt is timestamp;
+    }
+
     match /users/{userId} {
       allow read: if isOwner(userId);
-
-      // Self-registration is limited to student and parent accounts.
       allow create: if isOwner(userId)
         && validUserProfile(request.resource.data, userId);
-
-      // Users can update only their own basic profile fields.
       allow update: if isOwner(userId)
         && validUserProfile(request.resource.data, userId)
         && request.resource.data.diff(resource.data)
             .affectedKeys()
             .hasOnly(['name', 'photoUrl']);
-
-
       allow delete: if false;
     }
 
     match /tutorProfiles/{userId} {
-      // Tutor profiles are publicly discoverable.
       allow read: if true;
-
-      // Only an approved tutor can create their own profile.
       allow create: if isTutor(userId)
         && validTutorProfile(request.resource.data, userId)
         && request.resource.data.ratingAverage == 0
         && request.resource.data.ratingCount == 0;
-
-      // Tutors cannot directly manipulate ratings.
-      allow update: if isTutor(userId)
-        && validTutorProfile(request.resource.data, userId)
-        && request.resource.data.userId == resource.data.userId
-        && request.resource.data.ratingAverage == resource.data.ratingAverage
-        && request.resource.data.ratingCount == resource.data.ratingCount;
-
+      // Either the tutor edits their profile (ratings stay unchanged), OR a
+      // signed-in reviewer (not the tutor) updates ratingAverage/ratingCount
+      // by +1 or -1 during a review transaction.
+      allow update: if (isTutor(userId)
+          && validTutorProfile(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.ratingAverage == resource.data.ratingAverage
+          && request.resource.data.ratingCount == resource.data.ratingCount)
+        || (isSignedIn()
+          && request.auth.uid != userId
+          && validTutorProfile(request.resource.data, userId)
+          && request.resource.data.diff(resource.data)
+              .affectedKeys()
+              .hasOnly(['ratingAverage', 'ratingCount'])
+          && (request.resource.data.ratingCount == resource.data.ratingCount + 1
+            || request.resource.data.ratingCount == resource.data.ratingCount - 1));
       allow delete: if false;
+    }
+
+    match /bookings/{bookingId} {
+      // Only the student/parent who requested it or the tutor can read it.
+      allow read: if isSignedIn()
+        && (resource.data.requestedById == request.auth.uid
+          || resource.data.tutorId == request.auth.uid);
+      // Requests always start as 'pending' and belong to the signed-in caller.
+      allow create: if isSignedIn()
+        && validBooking(request.resource.data, bookingId)
+        && request.resource.data.requestedById == request.auth.uid
+        && request.resource.data.status == 'pending';
+      // Only the booking participants can change the status field.
+      allow update: if isSignedIn()
+        && (resource.data.requestedById == request.auth.uid
+          || resource.data.tutorId == request.auth.uid)
+        && validBooking(request.resource.data, bookingId)
+        && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['status']);
+      allow delete: if false;
+    }
+
+    match /reviews/{bookingId} {
+      allow read: if true;
+      // One review per completed booking, written only by the requester.
+      allow create: if isSignedIn()
+        && validReview(request.resource.data, bookingId)
+        && request.resource.data.reviewerId == request.auth.uid
+        && exists(/databases/$(database)/documents/bookings/$(bookingId))
+        && get(/databases/$(database)/documents/bookings/$(bookingId)).data.requestedById == request.auth.uid
+        && get(/databases/$(database)/documents/bookings/$(bookingId)).data.tutorId == request.resource.data.tutorId
+        && get(/databases/$(database)/documents/bookings/$(bookingId)).data.status == 'completed';
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && resource.data.reviewerId == request.auth.uid;
     }
   }
 }
-
-

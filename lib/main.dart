@@ -10,6 +10,10 @@ import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/tutors/data/firestore_tutor_repository.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 import 'package:tutor_finder/firebase_options.dart';
+import 'package:tutor_finder/features/bookings/data/firestore_booking_repository.dart';
+import 'package:tutor_finder/features/bookings/presentation/bookings_provider.dart';
+import 'package:tutor_finder/features/reviews/data/firestore_review_repository.dart';
+import 'package:tutor_finder/features/reviews/presentation/reviews_provider.dart';
 
 String get firebaseEmulatorHost {
   const configuredHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
@@ -52,6 +56,8 @@ Future<void> main() async {
   );
 
   final tutorRepository = FirestoreTutorRepository(firestore: firestore);
+  final bookingRepository = FirestoreBookingRepository(firestore: firestore);
+  final reviewRepository = FirestoreReviewRepository(firestore: firestore);
 
   runApp(
     ProviderScope(
@@ -59,6 +65,8 @@ Future<void> main() async {
         authRepositoryProvider.overrideWith((ref) => authRepository),
         tutorRepositoryProvider.overrideWith((ref) => tutorRepository),
         isFirebaseModeProvider.overrideWith((ref) => true),
+        bookingRepositoryProvider.overrideWith((ref) => bookingRepository),
+        reviewRepositoryProvider.overrideWith((ref) => reviewRepository),
       ],
       child: const TutorFinderApp(),
     ),
