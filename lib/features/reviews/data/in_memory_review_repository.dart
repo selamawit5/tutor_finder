@@ -20,12 +20,16 @@ class InMemoryReviewRepository implements ReviewRepository {
   }
 
   @override
-  Stream<List<Review>> watchReviewsForTutor(String tutorId) async* {
-    yield _sortedForTutor(tutorId);
-    await for (final _ in _changes.stream) {
-      yield _sortedForTutor(tutorId);
-    }
-  }
+  Stream<List<Review>> watchReviewsForTutor(String tutorId) =>
+      Stream.multi((controller) {
+        controller.add(_sortedForTutor(tutorId));
+        final sub = _changes.stream.listen(
+          (_) => controller.add(_sortedForTutor(tutorId)),
+          onError: controller.addError,
+          onDone: controller.close,
+        );
+        controller.onCancel = sub.cancel;
+      });
 
   @override
   Future<List<Review>> getReviewsForTutor(String tutorId) async {
@@ -41,13 +45,21 @@ class InMemoryReviewRepository implements ReviewRepository {
       throw DuplicateReviewException(review.bookingId);
     }
     _reviews.add(review);
-    _changes.add(null);
+    _notifyChanges();
     return review;
   }
 
   @override
   Future<void> deleteReview(String reviewId) async {
     _reviews.removeWhere((review) => review.id == reviewId);
-    _changes.add(null);
+    _notifyChanges();
   }
+
+  void _notifyChanges() {
+    if (!_changes.isClosed) {
+      _changes.add(null);
+    }
+  }
+
+  Future<void> dispose() => _changes.close();
 }

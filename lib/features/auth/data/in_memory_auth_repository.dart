@@ -12,10 +12,15 @@ class InMemoryAuthRepository implements AuthRepository {
   AppUser? _currentUser = seedUsers.first;
 
   @override
-  Stream<AppUser?> watchAuthState() async* {
-    yield _currentUser;
-    yield* _authController.stream;
-  }
+  Stream<AppUser?> watchAuthState() => Stream.multi((controller) {
+    controller.add(_currentUser);
+    final sub = _authController.stream.listen(
+      controller.add,
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    controller.onCancel = sub.cancel;
+  });
 
   @override
   AppUser? getCurrentUser() => _currentUser;
@@ -45,7 +50,9 @@ class InMemoryAuthRepository implements AuthRepository {
     }
 
     _currentUser = matchingUsers.first;
-    _authController.add(_currentUser);
+    if (!_authController.isClosed) {
+      _authController.add(_currentUser);
+    }
     return _currentUser!;
   }
 
@@ -84,7 +91,9 @@ class InMemoryAuthRepository implements AuthRepository {
 
     _users.add(newUser);
     _currentUser = newUser;
-    _authController.add(_currentUser);
+    if (!_authController.isClosed) {
+      _authController.add(_currentUser);
+    }
 
     return newUser;
   }
@@ -92,6 +101,10 @@ class InMemoryAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     _currentUser = null;
-    _authController.add(null);
+    if (!_authController.isClosed) {
+      _authController.add(null);
+    }
   }
+
+  Future<void> dispose() => _authController.close();
 }

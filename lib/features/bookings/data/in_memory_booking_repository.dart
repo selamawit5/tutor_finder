@@ -23,12 +23,15 @@ class InMemoryBookingRepository implements BookingRepository {
   Stream<List<Booking>> watchBookingsForUser({
     required String userId,
     required UserRole role,
-  }) async* {
-    yield _filterForUser(userId, role);
-    await for (final _ in _changes.stream) {
-      yield _filterForUser(userId, role);
-    }
-  }
+  }) => Stream.multi((controller) {
+    controller.add(_filterForUser(userId, role));
+    final sub = _changes.stream.listen(
+      (_) => controller.add(_filterForUser(userId, role)),
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    controller.onCancel = sub.cancel;
+  });
 
   @override
   Future<List<Booking>> getBookings() async {
@@ -56,7 +59,7 @@ class InMemoryBookingRepository implements BookingRepository {
       createdAt: DateTime.now(),
     );
     _bookings.insert(0, newBooking);
-    _changes.add(null);
+    _notifyChanges();
     return newBooking;
   }
 
@@ -71,7 +74,15 @@ class InMemoryBookingRepository implements BookingRepository {
     }
     final updated = _bookings[index].copyWith(status: status);
     _bookings[index] = updated;
-    _changes.add(null);
+    _notifyChanges();
     return updated;
   }
+
+  void _notifyChanges() {
+    if (!_changes.isClosed) {
+      _changes.add(null);
+    }
+  }
+
+  Future<void> dispose() => _changes.close();
 }

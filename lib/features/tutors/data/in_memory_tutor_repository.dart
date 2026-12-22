@@ -16,12 +16,15 @@ class InMemoryTutorRepository implements TutorRepository {
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
   @override
-  Stream<List<TutorProfile>> watchTutors() async* {
-    yield List<TutorProfile>.unmodifiable(_tutors);
-    await for (final _ in _changes.stream) {
-      yield List<TutorProfile>.unmodifiable(_tutors);
-    }
-  }
+  Stream<List<TutorProfile>> watchTutors() => Stream.multi((controller) {
+    controller.add(List<TutorProfile>.unmodifiable(_tutors));
+    final sub = _changes.stream.listen(
+      (_) => controller.add(List<TutorProfile>.unmodifiable(_tutors)),
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    controller.onCancel = sub.cancel;
+  });
 
   @override
   Future<List<TutorProfile>> getTutors() async =>
@@ -47,7 +50,7 @@ class InMemoryTutorRepository implements TutorRepository {
       throw StateError('No tutor with id ${profile.userId}');
     }
     _tutors[index] = profile;
-    _changes.add(null);
+    _notifyChanges();
     return profile;
   }
 
@@ -59,7 +62,15 @@ class InMemoryTutorRepository implements TutorRepository {
     } else {
       _tutors[index] = profile;
     }
-    _changes.add(null);
+    _notifyChanges();
     return profile;
   }
+
+  void _notifyChanges() {
+    if (!_changes.isClosed) {
+      _changes.add(null);
+    }
+  }
+
+  Future<void> dispose() => _changes.close();
 }
