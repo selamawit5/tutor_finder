@@ -30,4 +30,11 @@
 AI assistance was used to explain technical concepts and clarify development
 topics that the team needed to understand.
 
+| Files | Member | AI-use level | Verified by |
+|---|---|---|---|
+| `backend/`, `subject_dto.dart`, `rest_subject_repository.dart`, subject filter and profile subject UI, tests (PRs #15, #18, #20) | Tsegaye | 3 Draft and verify | `flutter analyze`, `flutter test`, `dart test`, running against the live backend |
+
+**Problems found in AI output:** a Riverpod auto-retry that made a widget test
+hang (disabled for the subject list), and a test draft that did not compile.
+
 The team is responsible for understanding and verifying its implementation.
