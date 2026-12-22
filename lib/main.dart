@@ -5,15 +5,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutor_finder/app.dart';
+import 'package:tutor_finder/core/database/app_database.dart';
 import 'package:tutor_finder/features/auth/data/firebase_auth_repository.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
-import 'package:tutor_finder/features/tutors/data/firestore_tutor_repository.dart';
-import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
-import 'package:tutor_finder/firebase_options.dart';
 import 'package:tutor_finder/features/bookings/data/firestore_booking_repository.dart';
 import 'package:tutor_finder/features/bookings/presentation/bookings_provider.dart';
 import 'package:tutor_finder/features/reviews/data/firestore_review_repository.dart';
 import 'package:tutor_finder/features/reviews/presentation/reviews_provider.dart';
+import 'package:tutor_finder/features/tutors/data/cached_tutor_repository.dart';
+import 'package:tutor_finder/features/tutors/data/firestore_tutor_repository.dart';
+import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
+import 'package:tutor_finder/firebase_options.dart';
 
 String get firebaseEmulatorHost {
   const configuredHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
@@ -55,8 +57,17 @@ Future<void> main() async {
     firestore: firestore,
   );
 
-  final tutorRepository = FirestoreTutorRepository(firestore: firestore);
+  final database = AppDatabase();
+
+  final firestoreRepository = FirestoreTutorRepository(firestore: firestore);
+
+  final tutorRepository = CachedTutorRepository(
+    remoteRepository: firestoreRepository,
+    cache: database.cachedTutorsDao,
+  );
+
   final bookingRepository = FirestoreBookingRepository(firestore: firestore);
+
   final reviewRepository = FirestoreReviewRepository(firestore: firestore);
 
   runApp(
