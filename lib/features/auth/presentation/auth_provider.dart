@@ -144,3 +144,23 @@ class SignInFormNotifier extends Notifier<SignInFormState> {
 
 // Indicates whether the application is using Firebase repositories.
 final isFirebaseModeProvider = Provider<bool>((ref) => false);
+
+// Tracks the asynchronous authentication session independently of authProvider.
+final authStateProvider = StreamProvider<AppUser?>((ref) {
+  final repository = ref.watch(authRepositoryProvider);
+  return repository.watchAuthState();
+});
+
+// Holds authentication and validation errors for inline display.
+final authErrorProvider = NotifierProvider<AuthErrorNotifier, String?>(
+  AuthErrorNotifier.new,
+);
+
+class AuthErrorNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void show(String message) => state = message;
+
+  void clear() => state = null;
+}

@@ -18,6 +18,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/auth',
+
+    redirect: (context, state) {
+      final authState = ref.read(authStateProvider);
+      final isAuthRoute = state.matchedLocation == '/auth';
+
+      return authState.when(
+        // Do not redirect before Firebase has checked the current session.
+        loading: () => null,
+
+        // If session restoration fails, allow the user to reach sign-in.
+        error: (error, stackTrace) {
+          return isAuthRoute ? null : '/auth';
+        },
+
+        data: (user) {
+          if (user == null) {
+            return isAuthRoute ? null : '/auth';
+          }
+
+          return isAuthRoute ? '/tutors' : null;
+        },
+      );
+    },
+
     routes: [
       GoRoute(path: '/auth', builder: (_, _) => const SignInScreen()),
       StatefulShellRoute.indexedStack(
@@ -87,6 +111,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                           (user != null && user.role == UserRole.tutor)
                           ? user.id
                           : seedTutors.first.userId;
+
                       return EditTutorProfileScreen(tutorId: tutorId);
                     },
                   );
@@ -98,6 +123,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  // Re-evaluate protected routes whenever the authentication stream changes.
+  ref.listen(authStateProvider, (previous, next) {
+    router.refresh();
+  });
 
   ref.onDispose(router.dispose);
   return router;

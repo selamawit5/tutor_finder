@@ -16,7 +16,7 @@
 2. **Boilerplate and UI drafting:**
    - Drafting initial templates for the `@freezed` domain models, `fake_seed_data.dart`, shared Material 3 `AppTheme`, `BookingRepository` / `InMemoryBookingRepository`, booking screens (`BookSessionScreen`, `MyBookingsScreen`), and `app_router.dart`.
 3. **Writing and debugging tests:**
-   
+
 4. **Code review and documentation:**
 
 
@@ -24,3 +24,10 @@
 - Every group member read, edited, ran, and understood all code before committing or merging.
 - Ran `dart run build_runner build --delete-conflicting-outputs`, `dart format lib test`, `flutter analyze --fatal-infos` (0 issues), and `flutter test` (33 passing tests) locally.
 - Every change was submitted on feature/test branches and reviewed through GitHub Pull Requests before merging into `main`.
+
+## Milestone 2 — AI Usage
+
+AI assistance was used to explain technical concepts and clarify development
+topics that the team needed to understand.
+
+The team is responsible for understanding and verifying its implementation.
