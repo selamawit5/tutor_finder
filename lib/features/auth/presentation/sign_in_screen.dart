@@ -16,15 +16,51 @@ class SignInScreen extends ConsumerWidget {
     final auth = ref.read(authProvider.notifier);
     final formNotifier = ref.read(signInFormProvider.notifier);
 
-    formNotifier.setSubmitting(true);
+    if (form.email.trim().isEmpty || !form.email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a valid email address.')),
+      );
+      return;
+    }
 
+    if (form.password.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Enter your password.')));
+      return;
+    }
+
+    if (form.isSignUp && form.password.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Your password must contain at least 6 characters.'),
+        ),
+      );
+      return;
+    }
+
+    if (form.isSignUp && form.name.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Enter your full name.')));
+      return;
+    }
+
+    formNotifier.setSubmitting(true);
     var succeeded = false;
 
     try {
       if (form.isSignUp) {
-        await auth.signUp(name: form.name, email: form.email, role: form.role);
+        await auth.signUp(
+          name: form.name.trim(),
+          email: form.email.trim(),
+          password: form.password,
+          role: form.role,
+        );
       } else {
-        await auth.signIn(email: form.email, role: form.role);
+        await auth.signIn(
+          email: form.email.trim(),
+          password: form.password,
+          role: form.role,
+        );
       }
 
       succeeded = true;
@@ -78,6 +114,7 @@ class SignInScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final form = ref.watch(signInFormProvider);
     final formNotifier = ref.read(signInFormProvider.notifier);
+    final isFirebaseMode = ref.watch(isFirebaseModeProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
     final demoUsers = seedUsers
@@ -114,31 +151,25 @@ class SignInScreen extends ConsumerWidget {
                 ),
               ),
             ),
-
             const SizedBox(height: 20),
-
             Text(
               form.isSignUp ? 'Create your account' : 'Welcome back',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
-
             const SizedBox(height: 16),
-
             if (form.isSignUp) ...[
               TextFormField(
                 initialValue: form.name,
                 onChanged: formNotifier.setName,
+                textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: 'Full name',
                   prefixIcon: Icon(Icons.person_outline),
                   border: OutlineInputBorder(),
                 ),
-                textCapitalization: TextCapitalization.words,
               ),
-
               const SizedBox(height: 16),
             ],
-
             TextFormField(
               initialValue: form.email,
               onChanged: formNotifier.setEmail,
@@ -150,16 +181,28 @@ class SignInScreen extends ConsumerWidget {
                 border: OutlineInputBorder(),
               ),
             ),
-
+            const SizedBox(height: 16),
+            TextFormField(
+              initialValue: form.password,
+              onChanged: formNotifier.setPassword,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(
+                labelText: 'Password',
+                prefixIcon: Icon(Icons.lock_outline),
+                border: OutlineInputBorder(),
+              ),
+              onFieldSubmitted: form.isSubmitting
+                  ? null
+                  : (_) => _submit(context, ref, form),
+            ),
             const SizedBox(height: 20),
-
             const Text(
               'Select your role',
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
-
             const SizedBox(height: 12),
-
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -173,9 +216,7 @@ class SignInScreen extends ConsumerWidget {
                 );
               }).toList(),
             ),
-
             const SizedBox(height: 20),
-
             FilledButton.icon(
               onPressed: form.isSubmitting
                   ? null
@@ -197,9 +238,7 @@ class SignInScreen extends ConsumerWidget {
                     : 'Sign In',
               ),
             ),
-
             const SizedBox(height: 12),
-
             Center(
               child: TextButton(
                 onPressed: form.isSubmitting ? null : formNotifier.toggleMode,
@@ -210,39 +249,33 @@ class SignInScreen extends ConsumerWidget {
                 ),
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            const Divider(),
-
-            const SizedBox(height: 16),
-
-            Text(
-              'Quick Demo Login',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-
-            const SizedBox(height: 8),
-
-            const Text('Choose a sample account to explore the application.'),
-
-            const SizedBox(height: 16),
-
-            ...demoUsers.map((user) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: form.isSubmitting
-                        ? null
-                        : () => _demoLogin(context, ref, user),
-                    icon: const Icon(Icons.person_outline),
-                    label: Text('${user.name} (${_roleLabel(user.role)})'),
+            if (!isFirebaseMode) ...[
+              const SizedBox(height: 20),
+              const Divider(),
+              const SizedBox(height: 16),
+              Text(
+                'Quick Demo Login',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              const Text('Choose a sample account to explore the application.'),
+              const SizedBox(height: 16),
+              ...demoUsers.map((user) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: form.isSubmitting
+                          ? null
+                          : () => _demoLogin(context, ref, user),
+                      icon: const Icon(Icons.person_outline),
+                      label: Text('${user.name} (${_roleLabel(user.role)})'),
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ],
           ],
         ),
       ),
