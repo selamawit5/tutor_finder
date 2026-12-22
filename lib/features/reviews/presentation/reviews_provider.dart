@@ -1,15 +1,26 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutor_finder/core/data/fake_seed_data.dart';
+import 'package:tutor_finder/core/errors/app_exception.dart';
 import 'package:tutor_finder/features/bookings/domain/booking.dart';
+import 'package:tutor_finder/features/bookings/presentation/bookings_provider.dart';
+import 'package:tutor_finder/features/reviews/data/firestore_review_repository.dart';
 import 'package:tutor_finder/features/reviews/data/in_memory_review_repository.dart';
 import 'package:tutor_finder/features/reviews/domain/review.dart';
 import 'package:tutor_finder/features/reviews/domain/review_repository.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 
-final reviewRepositoryProvider = Provider<ReviewRepository>(
-  (ref) => InMemoryReviewRepository(),
-);
+final reviewRepositoryProvider = Provider<ReviewRepository>((ref) {
+  if (Firebase.apps.isNotEmpty) {
+    return FirestoreReviewRepository();
+  }
+  final repo = InMemoryReviewRepository();
+  ref.onDispose(repo.dispose);
+  return repo;
+});
 
 /// Reviews for one tutor, newest first: `ref.watch(reviewsProvider(tutorId))`.
 class ReviewsNotifier extends AsyncNotifier<List<Review>> {
@@ -18,8 +29,34 @@ class ReviewsNotifier extends AsyncNotifier<List<Review>> {
   final String tutorId;
 
   @override
-  Future<List<Review>> build() =>
-      ref.watch(reviewRepositoryProvider).getReviewsForTutor(tutorId);
+  Future<List<Review>> build() {
+    final repo = ref.watch(reviewRepositoryProvider);
+    if (repo is InMemoryReviewRepository) {
+      return repo.getReviewsForTutor(tutorId);
+    }
+
+    final completer = Completer<List<Review>>();
+    final subscription = repo
+        .watchReviewsForTutor(tutorId)
+        .listen(
+          (reviews) {
+            if (!completer.isCompleted) {
+              completer.complete(reviews);
+            } else if (ref.mounted) {
+              state = AsyncData(reviews);
+            }
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!completer.isCompleted) {
+              completer.completeError(error, stackTrace);
+            } else if (ref.mounted) {
+              state = AsyncError(error, stackTrace);
+            }
+          },
+        );
+    ref.onDispose(subscription.cancel);
+    return completer.future;
+  }
 }
 
 final reviewsProvider =
@@ -27,11 +64,15 @@ final reviewsProvider =
       ReviewsNotifier.new,
     );
 
-/// The booking being reviewed.
-///
-/// TODO(tsegaye): read from Selamawit's bookings provider once
-/// `feat/bookings` is merged, so newly completed bookings can be reviewed.
+/// Reads the booking being reviewed from [bookingsProvider] first, with
+/// [seedBookings] fallback when opened directly in isolated tests.
 final reviewBookingProvider = Provider.family<Booking?, String>((ref, id) {
+  final liveBookings = ref.watch(bookingsProvider).value ?? const <Booking>[];
+  for (final booking in liveBookings) {
+    if (booking.id == id) {
+      return booking;
+    }
+  }
   for (final booking in seedBookings) {
     if (booking.id == id) {
       return booking;
@@ -65,24 +106,16 @@ class ReviewFormState {
   final String? submitError;
 
   /// Set when the review is stored but the tutor rating update failed.
-  /// The form is locked and submitting again only retries the rating step.
   final Review? savedReview;
 
   bool get needsRatingRetry => savedReview != null;
 }
 
-/// Submitting a review is two steps: store the review, then fold its rating
-/// into the tutor's average. To keep them consistent:
-/// - if step 2 fails, the stored review is kept and [submit] retries only
-///   step 2 (no duplicate-review error, nothing to re-enter);
-/// - if the user leaves before step 2 succeeds, the stored review is
-///   deleted, so there is never a review whose rating was not counted.
 class ReviewFormNotifier extends Notifier<ReviewFormState> {
   ReviewFormNotifier(this.bookingId);
 
   final String bookingId;
 
-  /// Stored review whose rating has not been applied yet.
   Review? _pendingReview;
 
   @override
@@ -116,19 +149,26 @@ class ReviewFormNotifier extends Notifier<ReviewFormState> {
     }
   }
 
-  /// Validates, saves the review and updates the tutor rating. Returns `true`
-  /// on success; on failure the error is put on the state for the screen.
   Future<bool> submit({
     required Booking booking,
     required String comment,
   }) async {
+    final repository = ref.read(reviewRepositoryProvider);
     final review = _pendingReview ?? await _saveReview(booking, comment);
-    if (review == null) {
+    if (review == null || !ref.mounted) {
       return false;
     }
-    if (!ref.mounted) {
-      return false;
+
+    // FirestoreReviewRepository updates tutor ratings atomically inside
+    // addReview's transaction; just refresh providers here.
+    if (repository is FirestoreReviewRepository) {
+      _pendingReview = null;
+      ref.invalidate(tutorsProvider);
+      ref.invalidate(reviewsProvider(review.tutorId));
+      state = ReviewFormState(rating: review.rating);
+      return true;
     }
+
     state = ReviewFormState(
       rating: review.rating,
       isSubmitting: true,
@@ -160,7 +200,6 @@ class ReviewFormNotifier extends Notifier<ReviewFormState> {
     return true;
   }
 
-  /// Step 1: validate and store the review. Returns `null` on failure.
   Future<Review?> _saveReview(Booking booking, String comment) async {
     final text = comment.trim();
     final ratingError = state.rating == 0
@@ -195,12 +234,13 @@ class ReviewFormNotifier extends Notifier<ReviewFormState> {
       await repository.addReview(review);
     } on DuplicateReviewException {
       submitError = 'You have already reviewed this session.';
+    } on AppException catch (e) {
+      submitError = e.message;
     } catch (_) {
       submitError = 'Could not save your review. Please try again.';
     }
 
     if (!ref.mounted) {
-      // The screen closed while saving: undo so nothing is left half-done.
       if (submitError == null) {
         await repository.deleteReview(review.id);
       }
