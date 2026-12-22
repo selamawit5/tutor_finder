@@ -30,7 +30,7 @@ Future<void> main() async {
 
   const useEmulators = bool.fromEnvironment(
     'USE_FIREBASE_EMULATORS',
-    defaultValue: true,
+    defaultValue: false,
   );
 
   final auth = firebase.FirebaseAuth.instance;
