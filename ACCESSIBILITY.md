@@ -38,3 +38,45 @@ Automated accessibility tests should check labels, contrast, and minimum interac
 - Improve any controls with insufficient touch targets.
 - Verify that larger text does not overflow.
 - Recheck accessibility after changes.
+## M1 UI State Audit
+
+The following M1 screens and supporting providers were inspected for loading, error, empty, success, validation, and action-feedback states.
+
+### Authentication
+
+- Sign-in and sign-up provide submitting feedback and error SnackBars.
+- Basic name and email validation is handled by the in-memory repository.
+- Demo login does not have its own loading state or repeated-tap protection.
+
+### Bookings
+
+- My Bookings provides loading, error, empty, and signed-out states.
+- Booking creation and booking status actions lack clear progress and error feedback.
+- Booking screen does not clearly handle missing tutors or empty subject/availability data.
+
+### Reviews
+
+- Review submission provides validation, loading, error, success, duplicate-review, and retry feedback.
+- Review booking lookup currently uses `seedBookings`; integration with the active bookings provider needs attention.
+
+### Tutors
+
+- Find Tutors provides loading, error, empty, and successful results states.
+- Edit Tutor Profile provides validation, saving, success, error, and tutor-not-found states.
+- Tutor Profile provides tutor-not-found and review loading, error, and empty states.
+- AI Suggestion Box provides loading, error, retry, success, and no-matching-tutor states.
+- `tutorByIdProvider` returns `null` while tutor data is loading as well as when a tutor is not found. This can cause a temporary misleading not-found message.
+- Tutor Profile has no retry action for review-loading errors.
+- Booking actions do not show a submission progress state.
+
+### Follow-up Recommendations
+
+1. Distinguish loading from not-found states in tutor profile lookup.
+2. Add progress and error feedback to booking creation and status actions.
+3. Connect review booking lookup to the active bookings provider.
+4. Add retry functionality for review-loading errors.
+5. Add appropriate feedback for missing subjects, availability, and tutor data.
+6. Review all findings with the team before implementing changes.
+
+**Audit status:** Code inspection completed. Findings documented for team review. Accessibility checks and automated accessibility tests remain to be verified.
+
