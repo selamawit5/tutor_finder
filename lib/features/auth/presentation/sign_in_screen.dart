@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tutor_finder/core/data/fake_seed_data.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
+import 'package:tutor_finder/features/auth/presentation/widgets/auth_error_banner.dart';
 
 class SignInScreen extends ConsumerWidget {
   const SignInScreen({super.key});
@@ -15,36 +16,33 @@ class SignInScreen extends ConsumerWidget {
   ) async {
     final auth = ref.read(authProvider.notifier);
     final formNotifier = ref.read(signInFormProvider.notifier);
+    final errorNotifier = ref.read(authErrorProvider.notifier);
+
+    errorNotifier.clear();
 
     if (form.email.trim().isEmpty || !form.email.contains('@')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid email address.')),
-      );
+      errorNotifier.show('Enter a valid email address.');
       return;
     }
 
     if (form.password.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter your password.')));
+      errorNotifier.show('Enter your password.');
       return;
     }
 
     if (form.isSignUp && form.password.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Your password must contain at least 6 characters.'),
-        ),
-      );
+      errorNotifier.show('Your password must contain at least 6 characters.');
       return;
     }
 
     if (form.isSignUp && form.name.trim().isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter your full name.')));
+      errorNotifier.show('Enter your full name.');
       return;
     }
 
+    // All validation returns occur before submitting is enabled.
     formNotifier.setSubmitting(true);
+
     var succeeded = false;
 
     try {
@@ -64,11 +62,10 @@ class SignInScreen extends ConsumerWidget {
       }
 
       succeeded = true;
+      errorNotifier.clear();
     } catch (error) {
       if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
+      errorNotifier.show(error.toString());
     } finally {
       if (context.mounted) {
         formNotifier.setSubmitting(false);
@@ -85,6 +82,9 @@ class SignInScreen extends ConsumerWidget {
     WidgetRef ref,
     AppUser user,
   ) async {
+    final errorNotifier = ref.read(authErrorProvider.notifier);
+    errorNotifier.clear();
+
     try {
       await ref.read(authProvider.notifier).switchDemoUser(user);
 
@@ -93,9 +93,7 @@ class SignInScreen extends ConsumerWidget {
       context.go('/tutors');
     } catch (error) {
       if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
+      errorNotifier.show(error.toString());
     }
   }
 
@@ -115,7 +113,15 @@ class SignInScreen extends ConsumerWidget {
     final form = ref.watch(signInFormProvider);
     final formNotifier = ref.read(signInFormProvider.notifier);
     final isFirebaseMode = ref.watch(isFirebaseModeProvider);
+    final authSession = ref.watch(authStateProvider);
+    final errorMessage = ref.watch(authErrorProvider);
     final colorScheme = Theme.of(context).colorScheme;
+
+    final sessionError = authSession.hasError
+        ? authSession.error.toString()
+        : null;
+
+    final visibleError = errorMessage ?? sessionError;
 
     final demoUsers = seedUsers
         .where((user) => user.id == 'u1' || user.id == 'u2' || user.id == 't1')
@@ -127,6 +133,23 @@ class SignInScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: ListView(
           children: [
+            if (authSession.isLoading && !form.isSubmitting) ...[
+              const LinearProgressIndicator(),
+              const SizedBox(height: 8),
+              const Text('Checking your session...'),
+              const SizedBox(height: 12),
+            ],
+
+            if (visibleError != null) ...[
+              AuthErrorBanner(
+                message: visibleError,
+                onDismiss: () {
+                  ref.read(authErrorProvider.notifier).clear();
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -157,6 +180,7 @@ class SignInScreen extends ConsumerWidget {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 16),
+
             if (form.isSignUp) ...[
               TextFormField(
                 initialValue: form.name,
@@ -170,6 +194,7 @@ class SignInScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
             ],
+
             TextFormField(
               initialValue: form.email,
               onChanged: formNotifier.setEmail,
@@ -182,6 +207,7 @@ class SignInScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
+
             TextFormField(
               initialValue: form.password,
               onChanged: formNotifier.setPassword,
@@ -198,11 +224,13 @@ class SignInScreen extends ConsumerWidget {
                   : (_) => _submit(context, ref, form),
             ),
             const SizedBox(height: 20),
+
             const Text(
               'Select your role',
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
+
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -212,11 +240,15 @@ class SignInScreen extends ConsumerWidget {
                   selected: form.role == role,
                   onSelected: form.isSubmitting
                       ? null
-                      : (_) => formNotifier.setRole(role),
+                      : (_) {
+                          ref.read(authErrorProvider.notifier).clear();
+                          formNotifier.setRole(role);
+                        },
                 );
               }).toList(),
             ),
             const SizedBox(height: 20),
+
             FilledButton.icon(
               onPressed: form.isSubmitting
                   ? null
@@ -238,10 +270,16 @@ class SignInScreen extends ConsumerWidget {
                     : 'Sign In',
               ),
             ),
+
             const SizedBox(height: 12),
             Center(
               child: TextButton(
-                onPressed: form.isSubmitting ? null : formNotifier.toggleMode,
+                onPressed: form.isSubmitting
+                    ? null
+                    : () {
+                        ref.read(authErrorProvider.notifier).clear();
+                        formNotifier.toggleMode();
+                      },
                 child: Text(
                   form.isSignUp
                       ? 'Already have an account? Sign In'
@@ -249,6 +287,7 @@ class SignInScreen extends ConsumerWidget {
                 ),
               ),
             ),
+
             if (!isFirebaseMode) ...[
               const SizedBox(height: 20),
               const Divider(),
