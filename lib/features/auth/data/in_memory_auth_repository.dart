@@ -1,11 +1,26 @@
+import 'dart:async';
+
 import 'package:tutor_finder/core/data/fake_seed_data.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/domain/auth_repository.dart';
 
 class InMemoryAuthRepository implements AuthRepository {
   final List<AppUser> _users = List<AppUser>.from(seedUsers);
+  final StreamController<AppUser?> _authController =
+      StreamController<AppUser?>.broadcast();
 
   AppUser? _currentUser = seedUsers.first;
+
+  @override
+  Stream<AppUser?> watchAuthState() => Stream.multi((controller) {
+    controller.add(_currentUser);
+    final sub = _authController.stream.listen(
+      controller.add,
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    controller.onCancel = sub.cancel;
+  });
 
   @override
   AppUser? getCurrentUser() => _currentUser;
@@ -13,7 +28,8 @@ class InMemoryAuthRepository implements AuthRepository {
   @override
   Future<AppUser> signIn({
     required String email,
-    required UserRole role,
+    String password = '',
+    UserRole? role,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
 
@@ -23,7 +39,8 @@ class InMemoryAuthRepository implements AuthRepository {
 
     final matchingUsers = _users.where(
       (user) =>
-          user.email.toLowerCase() == normalizedEmail && user.role == role,
+          user.email.toLowerCase() == normalizedEmail &&
+          (role == null || user.role == role),
     );
 
     if (matchingUsers.isEmpty) {
@@ -33,6 +50,9 @@ class InMemoryAuthRepository implements AuthRepository {
     }
 
     _currentUser = matchingUsers.first;
+    if (!_authController.isClosed) {
+      _authController.add(_currentUser);
+    }
     return _currentUser!;
   }
 
@@ -40,6 +60,7 @@ class InMemoryAuthRepository implements AuthRepository {
   Future<AppUser> signUp({
     required String name,
     required String email,
+    String password = '',
     required UserRole role,
   }) async {
     final normalizedName = name.trim();
@@ -70,6 +91,9 @@ class InMemoryAuthRepository implements AuthRepository {
 
     _users.add(newUser);
     _currentUser = newUser;
+    if (!_authController.isClosed) {
+      _authController.add(_currentUser);
+    }
 
     return newUser;
   }
@@ -77,5 +101,10 @@ class InMemoryAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     _currentUser = null;
+    if (!_authController.isClosed) {
+      _authController.add(null);
+    }
   }
+
+  Future<void> dispose() => _authController.close();
 }
