@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutor_finder/features/auth/domain/app_user.dart';
+import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/tutors/domain/tutor_profile.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 
@@ -39,6 +41,23 @@ class _EditTutorProfileScreenState
     super.dispose();
   }
 
+  TutorProfile _newTutorProfile(AppUser user) {
+    return TutorProfile(
+      userId: user.id,
+      name: user.name,
+      bio: '',
+      educationStatus: EducationStatus.learning,
+      school: '',
+      fieldOfStudy: '',
+      subjectIds: const [],
+      pricePerHour: 0,
+      availability: const [],
+      ratingAverage: 0,
+      ratingCount: 0,
+      photoUrl: user.photoUrl,
+    );
+  }
+
   void _loadProfile(TutorProfile tutor) {
     if (_initialized) return;
 
@@ -46,7 +65,9 @@ class _EditTutorProfileScreenState
     _bioController.text = tutor.bio;
     _schoolController.text = tutor.school;
     _fieldController.text = tutor.fieldOfStudy;
-    _priceController.text = tutor.pricePerHour.toString();
+    _priceController.text = tutor.pricePerHour > 0
+        ? tutor.pricePerHour.toString()
+        : '';
     _availabilityController.text = tutor.availability.join(', ');
     _educationStatus = tutor.educationStatus;
 
@@ -82,12 +103,12 @@ class _EditTutorProfileScreenState
     setState(() => _saving = true);
 
     try {
-      await ref.read(tutorsProvider.notifier).updateProfile(updatedProfile);
+      await ref.read(tutorsProvider.notifier).saveProfile(updatedProfile);
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile updated successfully!')),
+        const SnackBar(content: Text('Tutor profile saved successfully!')),
       );
 
       Navigator.of(context).pop();
@@ -95,7 +116,7 @@ class _EditTutorProfileScreenState
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update profile: $error')),
+        SnackBar(content: Text('Could not save tutor profile: $error')),
       );
     } finally {
       if (mounted) {
@@ -106,24 +127,64 @@ class _EditTutorProfileScreenState
 
   @override
   Widget build(BuildContext context) {
+    final tutorsState = ref.watch(tutorsProvider);
     final tutor = ref.watch(tutorByIdProvider(widget.tutorId));
+    final currentUser = ref.watch(authProvider);
 
-    if (tutor == null) {
+    final canCreateOwnProfile =
+        currentUser != null &&
+        currentUser.id == widget.tutorId &&
+        currentUser.role == UserRole.tutor;
+
+    if (tutor == null && tutorsState.isLoading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Edit Tutor Profile')),
-        body: const Center(child: Text('Tutor profile not found.')),
+        appBar: AppBar(title: const Text('Tutor Profile')),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
-    _loadProfile(tutor);
+    if (tutor == null && !canCreateOwnProfile) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Tutor Profile')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              tutorsState.hasError
+                  ? 'Could not load tutor profiles: ${tutorsState.error}'
+                  : 'Tutor profile not found.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final profile = tutor ?? _newTutorProfile(currentUser!);
+    _loadProfile(profile);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit Tutor Profile')),
+      appBar: AppBar(
+        title: Text(
+          tutor == null ? 'Create Tutor Profile' : 'Edit Tutor Profile',
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (tutor == null)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'Complete your tutor profile to make your services '
+                    'available to students and parents.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ),
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
@@ -135,7 +196,6 @@ class _EditTutorProfileScreenState
                   : null,
             ),
             const SizedBox(height: 16),
-
             TextFormField(
               controller: _bioController,
               maxLines: 4,
@@ -148,7 +208,6 @@ class _EditTutorProfileScreenState
                   : null,
             ),
             const SizedBox(height: 16),
-
             TextFormField(
               controller: _schoolController,
               decoration: const InputDecoration(
@@ -160,7 +219,6 @@ class _EditTutorProfileScreenState
                   : null,
             ),
             const SizedBox(height: 16),
-
             TextFormField(
               controller: _fieldController,
               decoration: const InputDecoration(
@@ -172,7 +230,6 @@ class _EditTutorProfileScreenState
                   : null,
             ),
             const SizedBox(height: 16),
-
             DropdownButtonFormField<EducationStatus>(
               initialValue: _educationStatus,
               decoration: const InputDecoration(
@@ -189,14 +246,15 @@ class _EditTutorProfileScreenState
                   ),
                 );
               }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _educationStatus = value);
-                }
-              },
+              onChanged: _saving
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        setState(() => _educationStatus = value);
+                      }
+                    },
             ),
             const SizedBox(height: 16),
-
             TextFormField(
               controller: _priceController,
               keyboardType: const TextInputType.numberWithOptions(
@@ -215,7 +273,6 @@ class _EditTutorProfileScreenState
               },
             ),
             const SizedBox(height: 16),
-
             TextFormField(
               controller: _availabilityController,
               decoration: const InputDecoration(
@@ -226,9 +283,8 @@ class _EditTutorProfileScreenState
               ),
             ),
             const SizedBox(height: 24),
-
             FilledButton.icon(
-              onPressed: _saving ? null : () => _save(tutor),
+              onPressed: _saving ? null : () => _save(profile),
               icon: _saving
                   ? const SizedBox(
                       width: 18,
@@ -236,7 +292,13 @@ class _EditTutorProfileScreenState
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.save),
-              label: Text(_saving ? 'Saving...' : 'Save Changes'),
+              label: Text(
+                _saving
+                    ? 'Saving...'
+                    : tutor == null
+                    ? 'Create Profile'
+                    : 'Save Changes',
+              ),
             ),
           ],
         ),

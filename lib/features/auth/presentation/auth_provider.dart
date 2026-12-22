@@ -15,19 +15,51 @@ class AuthNotifier extends Notifier<AppUser?> {
   @override
   AppUser? build() {
     _repository = ref.watch(authRepositoryProvider);
-    return _repository.getCurrentUser();
+
+    final initialUser = _repository.getCurrentUser();
+
+    final subscription = _repository.watchAuthState().listen(
+      (user) {
+        if (ref.mounted) {
+          state = user;
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        // Keep the current authentication state if the stream reports an error.
+      },
+    );
+
+    ref.onDispose(() {
+      subscription.cancel();
+    });
+
+    return initialUser;
   }
 
-  Future<void> signIn({required String email, required UserRole role}) async {
-    state = await _repository.signIn(email: email, role: role);
+  Future<void> signIn({
+    required String email,
+    String password = '',
+    required UserRole role,
+  }) async {
+    state = await _repository.signIn(
+      email: email,
+      password: password,
+      role: role,
+    );
   }
 
   Future<void> signUp({
     required String name,
     required String email,
+    String password = '',
     required UserRole role,
   }) async {
-    state = await _repository.signUp(name: name, email: email, role: role);
+    state = await _repository.signUp(
+      name: name,
+      email: email,
+      password: password,
+      role: role,
+    );
   }
 
   Future<void> switchDemoUser(AppUser user) async {
@@ -44,6 +76,7 @@ class SignInFormState {
   const SignInFormState({
     this.name = '',
     this.email = '',
+    this.password = '',
     this.role = UserRole.student,
     this.isSignUp = false,
     this.isSubmitting = false,
@@ -51,6 +84,7 @@ class SignInFormState {
 
   final String name;
   final String email;
+  final String password;
   final UserRole role;
   final bool isSignUp;
   final bool isSubmitting;
@@ -58,6 +92,7 @@ class SignInFormState {
   SignInFormState copyWith({
     String? name,
     String? email,
+    String? password,
     UserRole? role,
     bool? isSignUp,
     bool? isSubmitting,
@@ -65,6 +100,7 @@ class SignInFormState {
     return SignInFormState(
       name: name ?? this.name,
       email: email ?? this.email,
+      password: password ?? this.password,
       role: role ?? this.role,
       isSignUp: isSignUp ?? this.isSignUp,
       isSubmitting: isSubmitting ?? this.isSubmitting,
@@ -89,6 +125,10 @@ class SignInFormNotifier extends Notifier<SignInFormState> {
     state = state.copyWith(email: value);
   }
 
+  void setPassword(String value) {
+    state = state.copyWith(password: value);
+  }
+
   void setRole(UserRole value) {
     state = state.copyWith(role: value);
   }
@@ -101,3 +141,6 @@ class SignInFormNotifier extends Notifier<SignInFormState> {
     state = state.copyWith(isSubmitting: value);
   }
 }
+
+// Indicates whether the application is using Firebase repositories.
+final isFirebaseModeProvider = Provider<bool>((ref) => false);

@@ -45,9 +45,33 @@ class TutorsNotifier extends AsyncNotifier<List<TutorProfile>> {
     ]);
   }
 
-  /// Folds a new 1–5 star review into the tutor's average and count.
+  /// Creates or updates the signed-in tutor's Firestore profile.
   ///
-  /// Throws an [ArgumentError] if [rating] is outside 1–5 and a [StateError]
+  /// This supports first-time tutor profile creation without an approval
+  /// or pending state.
+  Future<void> saveProfile(TutorProfile profile) async {
+    final saved = await _repository.upsertTutorProfile(profile);
+
+    if (!ref.mounted) {
+      return;
+    }
+
+    final current = state.value;
+    if (current == null) {
+      ref.invalidateSelf();
+      return;
+    }
+
+    state = AsyncData([
+      for (final tutor in current)
+        if (tutor.userId != saved.userId) tutor,
+      saved,
+    ]);
+  }
+
+  /// Folds a new 1â€“5 star review into the tutor's average and count.
+  ///
+  /// Throws an [ArgumentError] if [rating] is outside 1â€“5 and a [StateError]
   /// if no tutor has [tutorId]. If this throws, the rating was not applied.
   Future<void> recordRating(String tutorId, int rating) async {
     if (rating < 1 || rating > 5) {
