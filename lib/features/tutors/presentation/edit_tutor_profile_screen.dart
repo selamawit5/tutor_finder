@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/tutors/domain/tutor_profile.dart';
+import 'package:tutor_finder/features/tutors/presentation/remote_subjects_view.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 
 class EditTutorProfileScreen extends ConsumerStatefulWidget {
@@ -27,6 +28,7 @@ class _EditTutorProfileScreenState
   final _availabilityController = TextEditingController();
 
   EducationStatus _educationStatus = EducationStatus.learning;
+  Set<String> _subjectIds = {};
   bool _initialized = false;
   bool _saving = false;
 
@@ -70,6 +72,7 @@ class _EditTutorProfileScreenState
         : '';
     _availabilityController.text = tutor.availability.join(', ');
     _educationStatus = tutor.educationStatus;
+    _subjectIds = {...tutor.subjectIds};
 
     _initialized = true;
   }
@@ -93,6 +96,7 @@ class _EditTutorProfileScreenState
       fieldOfStudy: _fieldController.text.trim(),
       pricePerHour: price,
       educationStatus: _educationStatus,
+      subjectIds: _subjectIds.toList(),
       availability: _availabilityController.text
           .split(',')
           .map((day) => day.trim())
@@ -280,6 +284,32 @@ class _EditTutorProfileScreenState
                 hintText: 'Monday, Wednesday, Saturday',
                 helperText: 'Separate available days with commas.',
                 border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            Text(
+              'Subjects you teach',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            RemoteSubjectsView(
+              builder: (subjects) => Wrap(
+                spacing: 8,
+                children: [
+                  for (final subject in subjects)
+                    FilterChip(
+                      label: Text(subject.name),
+                      selected: _subjectIds.contains(subject.id),
+                      onSelected: (selected) => setState(() {
+                        if (selected) {
+                          _subjectIds.add(subject.id);
+                        } else {
+                          _subjectIds.remove(subject.id);
+                        }
+                      }),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 24),
