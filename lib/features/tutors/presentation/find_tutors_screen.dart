@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tutor_finder/core/utils/initials.dart';
 import 'package:tutor_finder/features/tutors/domain/subject.dart';
 import 'package:tutor_finder/features/tutors/presentation/ai_suggestion_box.dart';
+import 'package:tutor_finder/features/tutors/presentation/subject_filter_bar.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 
 class FindTutorsScreen extends ConsumerStatefulWidget {
@@ -33,12 +34,8 @@ class _FindTutorsScreenState extends ConsumerState<FindTutorsScreen> {
   Widget build(BuildContext context) {
     final tutorsAsync = ref.watch(tutorsProvider);
     final tutors = ref.watch(filteredTutorsProvider);
-    final subjects = ref.watch(subjectsProvider);
     final filter = ref.watch(tutorFilterProvider);
     final colors = Theme.of(context).colorScheme;
-
-    final grades =
-        subjects.map((subject) => subject.gradeLevel).toSet().toList()..sort();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Find Tutors'), centerTitle: false),
@@ -75,32 +72,6 @@ class _FindTutorsScreenState extends ConsumerState<FindTutorsScreen> {
           const AiSuggestionBox(),
           const SizedBox(height: 20),
 
-          // Subject filter
-          Text(
-            'Filter by subject',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            initialValue: filter.selectedSubjectId,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Subject',
-              border: OutlineInputBorder(),
-            ),
-            hint: const Text('All subjects'),
-            items: subjects.map((subject) {
-              return DropdownMenuItem(
-                value: subject.id,
-                child: Text(subject.name),
-              );
-            }).toList(),
-            onChanged: (value) {
-              ref.read(tutorFilterProvider.notifier).setSubject(value);
-            },
-          ),
-          const SizedBox(height: 16),
-
           // Tutor type filter
           Text('Tutor type', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
@@ -136,31 +107,8 @@ class _FindTutorsScreenState extends ConsumerState<FindTutorsScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Grade filter
-          Text('Grade level', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('All grades'),
-                selected: filter.selectedGrade == null,
-                onSelected: (_) {
-                  ref.read(tutorFilterProvider.notifier).setGrade(null);
-                },
-              ),
-              for (final grade in grades)
-                ChoiceChip(
-                  label: Text(grade),
-                  selected: filter.selectedGrade == grade,
-                  onSelected: (selected) {
-                    ref
-                        .read(tutorFilterProvider.notifier)
-                        .setGrade(selected ? grade : null);
-                  },
-                ),
-            ],
-          ),
+          // Subject and grade filters (REST)
+          const SubjectFilterBar(),
           const SizedBox(height: 20),
 
           Row(
