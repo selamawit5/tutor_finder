@@ -115,7 +115,7 @@ class _EditTutorProfileScreenState
         const SnackBar(content: Text('Tutor profile saved successfully!')),
       );
 
-      Navigator.of(context).pop();
+      await Navigator.of(context).maybePop();
     } catch (error) {
       if (!mounted) return;
 

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tutor_finder/core/errors/app_exception.dart';
 import 'package:tutor_finder/core/utils/initials.dart';
-import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 import 'package:tutor_finder/features/reviews/presentation/reviews_provider.dart';
+import 'package:tutor_finder/features/tutors/presentation/subject_providers.dart';
+import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 
 class TutorProfileScreen extends ConsumerWidget {
   const TutorProfileScreen({super.key, required this.tutorId});
@@ -12,10 +14,52 @@ class TutorProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tutorsAsync = ref.watch(tutorsProvider);
     final tutor = ref.watch(tutorByIdProvider(tutorId));
     final reviewsAsync = ref.watch(reviewsProvider(tutorId));
-    final subjects = ref.watch(subjectsProvider);
+    final remoteSubjects = ref.watch(remoteSubjectsProvider).value;
+    final subjects = (remoteSubjects != null && remoteSubjects.isNotEmpty)
+        ? remoteSubjects
+        : ref.watch(subjectsProvider);
     final colors = Theme.of(context).colorScheme;
+
+    if (tutor == null && tutorsAsync.isLoading && !tutorsAsync.hasValue) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Tutor Profile')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (tutor == null && tutorsAsync.hasError && !tutorsAsync.hasValue) {
+      final err = tutorsAsync.error;
+      return Scaffold(
+        appBar: AppBar(title: const Text('Tutor Profile')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.error_outline, size: 48, color: colors.error),
+                const SizedBox(height: 12),
+                Text(
+                  err is AppException
+                      ? err.message
+                      : 'Could not load tutor profile.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => ref.invalidate(tutorsProvider),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     if (tutor == null) {
       return Scaffold(
@@ -71,20 +115,26 @@ class TutorProfileScreen extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _InfoItem(
-                    icon: Icons.star,
-                    title: tutor.ratingAverage.toStringAsFixed(1),
-                    subtitle: '${tutor.ratingCount} reviews',
+                  Expanded(
+                    child: _InfoItem(
+                      icon: Icons.star,
+                      title: tutor.ratingAverage.toStringAsFixed(1),
+                      subtitle: '${tutor.ratingCount} reviews',
+                    ),
                   ),
-                  _InfoItem(
-                    icon: Icons.school,
-                    title: tutor.educationStatus.name,
-                    subtitle: 'Education',
+                  Expanded(
+                    child: _InfoItem(
+                      icon: Icons.school,
+                      title: tutor.educationStatus.name,
+                      subtitle: 'Education',
+                    ),
                   ),
-                  _InfoItem(
-                    icon: Icons.payments,
-                    title: 'ETB ${tutor.pricePerHour.toStringAsFixed(0)}',
-                    subtitle: 'Per hour',
+                  Expanded(
+                    child: _InfoItem(
+                      icon: Icons.payments,
+                      title: 'ETB ${tutor.pricePerHour.toStringAsFixed(0)}',
+                      subtitle: 'Per hour',
+                    ),
                   ),
                 ],
               ),
@@ -136,6 +186,7 @@ class TutorProfileScreen extends ConsumerWidget {
           else
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: tutor.availability
                   .map((day) => Chip(label: Text(day)))
                   .toList(),
@@ -151,7 +202,23 @@ class TutorProfileScreen extends ConsumerWidget {
 
           reviewsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stack) => const Text('Could not load reviews.'),
+            error: (error, _) => Row(
+              children: [
+                Icon(Icons.error_outline, color: colors.error),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    error is AppException
+                        ? error.message
+                        : 'Could not load reviews.',
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => ref.invalidate(reviewsProvider(tutorId)),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
             data: (reviews) {
               if (reviews.isEmpty) {
                 return const Text('No reviews yet.');
@@ -171,6 +238,7 @@ class TutorProfileScreen extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(Icons.star, color: Colors.amber, size: 18),
+                          const SizedBox(width: 2),
                           Text(review.rating.toString()),
                         ],
                       ),
@@ -185,7 +253,7 @@ class TutorProfileScreen extends ConsumerWidget {
 
           FilledButton.icon(
             onPressed: () {
-              context.push('/bookings/new/$tutorId');
+              context.push('/tutors/$tutorId/book');
             },
             icon: const Icon(Icons.calendar_month),
             label: const Text('Book this tutor'),
@@ -213,8 +281,16 @@ class _InfoItem extends StatelessWidget {
       children: [
         Icon(icon),
         const SizedBox(height: 6),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+          textAlign: TextAlign.center,
+        ),
+        Text(
+          subtitle,
+          style: Theme.of(context).textTheme.bodySmall,
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }

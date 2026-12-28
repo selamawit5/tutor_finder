@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tutor_finder/core/data/fake_seed_data.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/auth/presentation/sign_in_screen.dart';
@@ -18,30 +17,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/auth',
-
     redirect: (context, state) {
       final authState = ref.read(authStateProvider);
       final isAuthRoute = state.matchedLocation == '/auth';
 
       return authState.when(
-        // Do not redirect before Firebase has checked the current session.
         loading: () => null,
-
-        // If session restoration fails, allow the user to reach sign-in.
         error: (error, stackTrace) {
           return isAuthRoute ? null : '/auth';
         },
-
         data: (user) {
           if (user == null) {
             return isAuthRoute ? null : '/auth';
           }
-
           return isAuthRoute ? '/tutors' : null;
         },
       );
     },
-
     routes: [
       GoRoute(path: '/auth', builder: (_, _) => const SignInScreen()),
       StatefulShellRoute.indexedStack(
@@ -107,12 +99,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   return Consumer(
                     builder: (_, ref, _) {
                       final user = ref.watch(authProvider);
-                      final tutorId =
-                          (user != null && user.role == UserRole.tutor)
-                          ? user.id
-                          : seedTutors.first.userId;
-
-                      return EditTutorProfileScreen(tutorId: tutorId);
+                      if (user != null && user.role == UserRole.tutor) {
+                        return EditTutorProfileScreen(tutorId: user.id);
+                      }
+                      return _AccountOverviewScreen(user: user);
                     },
                   );
                 },
@@ -124,7 +114,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ],
   );
 
-  // Re-evaluate protected routes whenever the authentication stream changes.
   ref.listen(authStateProvider, (previous, next) {
     router.refresh();
   });
@@ -132,6 +121,55 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+class _AccountOverviewScreen extends ConsumerWidget {
+  const _AccountOverviewScreen({required this.user});
+
+  final AppUser? user;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentUser = user;
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: currentUser == null
+          ? const Center(child: Text('Please sign in to view your profile.'))
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.person)),
+                    title: Text(currentUser.name),
+                    subtitle: Text(
+                      '${currentUser.email} \u2022 ${currentUser.role.name}',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Tutor profile editing is available for tutor accounts.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await ref.read(authProvider.notifier).signOut();
+                    if (context.mounted) {
+                      context.go('/auth');
+                    }
+                  },
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Sign Out'),
+                ),
+              ],
+            ),
+    );
+  }
+}
 
 class _AppShell extends StatelessWidget {
   const _AppShell({required this.navigationShell});
@@ -164,7 +202,7 @@ class _AppShell extends StatelessWidget {
           NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
-            label: 'Edit Profile',
+            label: 'Profile',
           ),
         ],
       ),

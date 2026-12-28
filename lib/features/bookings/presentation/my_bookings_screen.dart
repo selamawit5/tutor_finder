@@ -101,7 +101,7 @@ class _BookingsErrorView extends StatelessWidget {
   }
 }
 
-class _BookingList extends ConsumerWidget {
+class _BookingList extends ConsumerStatefulWidget {
   const _BookingList({
     required this.bookings,
     required this.isTutorView,
@@ -112,14 +112,24 @@ class _BookingList extends ConsumerWidget {
   final bool isTutorView;
   final String emptyMessage;
 
-  String _tutorName(WidgetRef ref, String tutorId) {
+  @override
+  ConsumerState<_BookingList> createState() => _BookingListState();
+}
+
+class _BookingListState extends ConsumerState<_BookingList> {
+  final Set<String> _updatingIds = <String>{};
+
+  String _tutorName(String tutorId) {
     final live = ref.watch(tutorByIdProvider(tutorId));
     if (live != null) return live.name;
-    final match = seedTutors.where((t) => t.userId == tutorId);
-    return match.isEmpty ? tutorId : match.first.name;
+    if (!ref.watch(isFirebaseModeProvider)) {
+      final match = seedTutors.where((t) => t.userId == tutorId);
+      if (match.isNotEmpty) return match.first.name;
+    }
+    return tutorId;
   }
 
-  String _subjectName(WidgetRef ref, String subjectId) {
+  String _subjectName(String subjectId) {
     final remote = ref.watch(remoteSubjectsProvider).value;
     if (remote != null) {
       for (final subject in remote) {
@@ -128,8 +138,11 @@ class _BookingList extends ConsumerWidget {
     }
     final live = ref.watch(subjectByIdProvider(subjectId));
     if (live != null) return live.name;
-    final match = seedSubjects.where((s) => s.id == subjectId);
-    return match.isEmpty ? subjectId : match.first.name;
+    if (!ref.watch(isFirebaseModeProvider)) {
+      final match = seedSubjects.where((s) => s.id == subjectId);
+      if (match.isNotEmpty) return match.first.name;
+    }
+    return subjectId;
   }
 
   String _formatDateTime(DateTime dt) {
@@ -145,58 +158,60 @@ class _BookingList extends ConsumerWidget {
   Color _statusColor(BookingStatus status) {
     switch (status) {
       case BookingStatus.pending:
-        return Colors.orange;
+        return Colors.orange.shade800;
       case BookingStatus.accepted:
-        return Colors.blue;
+        return Colors.blue.shade700;
       case BookingStatus.declined:
       case BookingStatus.cancelled:
-        return Colors.red;
+        return Colors.red.shade700;
       case BookingStatus.completed:
-        return Colors.green;
+        return Colors.green.shade700;
     }
   }
 
-  Future<void> _updateStatus(
-    BuildContext context,
-    WidgetRef ref,
-    String bookingId,
-    BookingStatus status,
-  ) async {
+  Future<void> _updateStatus(String bookingId, BookingStatus status) async {
+    if (_updatingIds.contains(bookingId)) return;
+    setState(() => _updatingIds.add(bookingId));
     try {
       await ref
           .read(bookingsProvider.notifier)
           .updateStatus(bookingId: bookingId, status: status);
     } on AppException catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not update booking status.')),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _updatingIds.remove(bookingId));
+      }
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (bookings.isEmpty) {
+  Widget build(BuildContext context) {
+    if (widget.bookings.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(emptyMessage, textAlign: TextAlign.center),
+          child: Text(widget.emptyMessage, textAlign: TextAlign.center),
         ),
       );
     }
 
     return ListView.separated(
       padding: const EdgeInsets.all(16),
-      itemCount: bookings.length,
+      itemCount: widget.bookings.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
-        final booking = bookings[index];
-        final tutorName = _tutorName(ref, booking.tutorId);
-        final subjectName = _subjectName(ref, booking.subjectId);
+        final booking = widget.bookings[index];
+        final tutorName = _tutorName(booking.tutorId);
+        final subjectName = _subjectName(booking.subjectId);
+        final isUpdating = _updatingIds.contains(booking.id);
 
         return Card(
           child: Padding(
@@ -209,7 +224,7 @@ class _BookingList extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        isTutorView
+                        widget.isTutorView
                             ? 'Student: ${booking.studentName}'
                             : 'Tutor: $tutorName',
                         style: const TextStyle(
@@ -218,6 +233,7 @@ class _BookingList extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Chip(
                       label: Text(
                         booking.status.name.toUpperCase(),
@@ -237,7 +253,8 @@ class _BookingList extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Text('Time: ${_formatDateTime(booking.start)}'),
                 const SizedBox(height: 10),
-                if (!isTutorView && booking.status == BookingStatus.completed)
+                if (!widget.isTutorView &&
+                    booking.status == BookingStatus.completed)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.star_outline),
                     label: const Text('Leave a Review'),
@@ -245,39 +262,42 @@ class _BookingList extends ConsumerWidget {
                       context.push('/bookings/${booking.id}/review');
                     },
                   ),
-                if (isTutorView && booking.status == BookingStatus.pending)
-                  Row(
+                if (widget.isTutorView &&
+                    booking.status == BookingStatus.pending)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       FilledButton(
-                        onPressed: () => _updateStatus(
-                          context,
-                          ref,
-                          booking.id,
-                          BookingStatus.accepted,
-                        ),
-                        child: const Text('Accept'),
+                        onPressed: isUpdating
+                            ? null
+                            : () => _updateStatus(
+                                booking.id,
+                                BookingStatus.accepted,
+                              ),
+                        child: Text(isUpdating ? 'Updating...' : 'Accept'),
                       ),
-                      const SizedBox(width: 8),
                       OutlinedButton(
-                        onPressed: () => _updateStatus(
-                          context,
-                          ref,
-                          booking.id,
-                          BookingStatus.declined,
-                        ),
+                        onPressed: isUpdating
+                            ? null
+                            : () => _updateStatus(
+                                booking.id,
+                                BookingStatus.declined,
+                              ),
                         child: const Text('Decline'),
                       ),
                     ],
                   ),
-                if (isTutorView && booking.status == BookingStatus.accepted)
+                if (widget.isTutorView &&
+                    booking.status == BookingStatus.accepted)
                   FilledButton(
-                    onPressed: () => _updateStatus(
-                      context,
-                      ref,
-                      booking.id,
-                      BookingStatus.completed,
-                    ),
-                    child: const Text('Mark Completed'),
+                    onPressed: isUpdating
+                        ? null
+                        : () => _updateStatus(
+                            booking.id,
+                            BookingStatus.completed,
+                          ),
+                    child: Text(isUpdating ? 'Updating...' : 'Mark Completed'),
                   ),
               ],
             ),
