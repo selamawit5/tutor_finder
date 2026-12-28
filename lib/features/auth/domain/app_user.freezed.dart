@@ -217,7 +217,7 @@ return $default(_that.id,_that.name,_that.email,_that.role,_that.photoUrl);case 
 
 class _AppUser implements AppUser {
   const _AppUser({required this.id, required this.name, required this.email, required this.role, this.photoUrl});
-
+  
 
 @override final  String id;
 @override final  String name;

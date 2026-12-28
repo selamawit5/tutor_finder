@@ -224,7 +224,7 @@ return $default(_that.userId,_that.name,_that.bio,_that.educationStatus,_that.sc
 
 class _TutorProfile implements TutorProfile {
   const _TutorProfile({required this.userId, required this.name, required this.bio, required this.educationStatus, required this.school, required this.fieldOfStudy, required  List<String> subjectIds, required this.pricePerHour, required  List<String> availability, required this.ratingAverage, required this.ratingCount, this.photoUrl}): _subjectIds = subjectIds,_availability = availability;
-
+  
 
 @override final  String userId;
 @override final  String name;
