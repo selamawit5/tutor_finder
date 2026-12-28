@@ -60,12 +60,18 @@ class BookSessionScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isFirebaseMode = ref.watch(isFirebaseModeProvider);
     final tutorsAsync = ref.watch(tutorsProvider);
-    final remoteSubjects = ref.watch(remoteSubjectsProvider).value;
+    final remoteSubjectsAsync = ref.watch(remoteSubjectsProvider);
+    final remoteSubjects = remoteSubjectsAsync.value;
     final fallbackSubjects = ref.watch(subjectsProvider);
     final subjects = (remoteSubjects != null && remoteSubjects.isNotEmpty)
         ? remoteSubjects
-        : (fallbackSubjects.isNotEmpty ? fallbackSubjects : seedSubjects);
+        : (isFirebaseMode
+              ? fallbackSubjects
+              : (fallbackSubjects.isNotEmpty
+                    ? fallbackSubjects
+                    : seedSubjects));
     final currentUser = ref.watch(authProvider);
     final selection = ref.watch(bookSessionSelectionProvider);
 
@@ -107,12 +113,31 @@ class BookSessionScreen extends ConsumerWidget {
       );
     }
 
+    final liveTutor = ref.watch(tutorByIdProvider(tutorId));
     final tutor =
-        ref.watch(tutorByIdProvider(tutorId)) ??
-        seedTutors.firstWhere(
-          (t) => t.userId == tutorId,
-          orElse: () => seedTutors.first,
-        );
+        liveTutor ??
+        (isFirebaseMode
+            ? null
+            : seedTutors.firstWhere(
+                (t) => t.userId == tutorId,
+                orElse: () => seedTutors.first,
+              ));
+
+    if (tutor == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Book a Session')),
+        body: const Center(child: Text('Tutor not found.')),
+      );
+    }
+
+    final activeUser = currentUser ?? (isFirebaseMode ? null : seedUsers.first);
+    if (activeUser == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Book a Session')),
+        body: const Center(child: Text('Please sign in to book a session.')),
+      );
+    }
+
     final tutorSubjects = subjects
         .where((s) => tutor.subjectIds.contains(s.id))
         .toList();
@@ -123,7 +148,6 @@ class BookSessionScreen extends ConsumerWidget {
     final selectedTimeSlot =
         selection.timeSlot ??
         (tutor.availability.isNotEmpty ? tutor.availability.first : null);
-    final activeUser = currentUser ?? seedUsers.first;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Book a Session')),
@@ -147,7 +171,17 @@ class BookSessionScreen extends ConsumerWidget {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            if (tutorSubjects.isEmpty)
+            if (remoteSubjectsAsync.hasError && tutorSubjects.isEmpty)
+              Row(
+                children: [
+                  const Expanded(child: Text('Could not load subjects.')),
+                  TextButton(
+                    onPressed: () => ref.invalidate(remoteSubjectsProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              )
+            else if (tutorSubjects.isEmpty)
               const Text('No subjects listed for this tutor yet.')
             else
               Wrap(
