@@ -4,6 +4,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tutor_finder/features/tutors/data/shared_prefs_filter_repository.dart';
 import 'package:tutor_finder/app.dart';
 import 'package:tutor_finder/core/database/app_database.dart';
 import 'package:tutor_finder/features/auth/data/firebase_auth_repository.dart';
@@ -31,6 +33,8 @@ String get firebaseEmulatorHost {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final preferences = await SharedPreferences.getInstance();
+  final filterPreferencesRepository = SharedPrefsFilterRepository(preferences);
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
@@ -75,6 +79,9 @@ Future<void> main() async {
       overrides: [
         authRepositoryProvider.overrideWith((ref) => authRepository),
         tutorRepositoryProvider.overrideWith((ref) => tutorRepository),
+        filterPreferencesRepositoryProvider.overrideWith(
+          (ref) => filterPreferencesRepository,
+        ),
         isFirebaseModeProvider.overrideWith((ref) => true),
         bookingRepositoryProvider.overrideWith((ref) => bookingRepository),
         reviewRepositoryProvider.overrideWith((ref) => reviewRepository),
