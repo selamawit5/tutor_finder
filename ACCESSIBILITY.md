@@ -1,44 +1,37 @@
 # Accessibility Audit — Tutor Finder
 
-**Device:** Windows development environment  
-**Screens reviewed:**
-1. Find Tutors
-2. Tutor Profile
+**Target toolchain:** Flutter 3.47.7 / Dart 3.13.5  
+**Target widths to test:** 360 px (mobile) and 900 px (tablet/wide)  
+**Screens in scope:** Sign In / Sign Up, Find Tutors, Tutor Profile, Book Session, My Bookings, Edit Tutor Profile, Leave Review, Account Overview (`_AccountOverviewScreen`), and `_AppShell` navigation  
+**Review criteria:** Icon-only button labels, semantic labels, focus order, colour contrast, touch targets (>= 48x48 dp), text scaling, and zero overflow at 360 px / 900 px.
 
-**Review criteria:** Labels, focus order, contrast, touch targets, text scaling, and colour as the only signal.
+## Checklist Status (`PASS` / `NOT YET`)
 
-## Findings
-
-| # | Screen | Check | Finding | Who is affected | Severity | Recommended fix |
-|---|---|---|---|---|---|---|
-| 1 | Find Tutors | Labels | Review all search and filter controls to ensure they have meaningful accessibility labels. | Screen-reader users | To be confirmed | Add semantic labels where needed. |
-| 2 | Find Tutors | Focus order | Ensure search, filters, tutor cards, and action buttons follow a logical reading order. | Screen-reader and keyboard users | To be confirmed | Adjust widget structure and focus order if necessary. |
-| 3 | Tutor Profile | Labels | Ensure profile information and action buttons are announced clearly. | Screen-reader users | To be confirmed | Add semantic labels where needed. |
-| 4 | Tutor Profile | Colour and contrast | Ensure important information is not communicated through colour alone. | Users with colour-vision differences | To be confirmed | Add text labels or icons alongside colour indicators. |
-| 5 | Both screens | Touch targets | Review interactive controls to ensure they are large enough to use comfortably. | Users with motor difficulties | To be confirmed | Increase interactive target sizes where needed. |
-| 6 | Both screens | Text scaling | Review layouts at larger text sizes to prevent clipped or hidden content. | Users who need larger text | To be confirmed | Allow flexible layouts and text wrapping. |
+| # | Screen / Scope | Check | Status | Finding & Plan | Who Is Affected |
+|---|---|---|---|---|---|
+| 1 | All screens & `_AppShell` | Icon-only button labels | **NOT YET** | Audit every `IconButton` and icon-only clickable control (plus upcoming T2.2/T2.3 UI) to ensure a `tooltip` or `Semantics(label: ...)` is set. | Screen-reader users |
+| 2 | Find Tutors | Labels & semantics | **NOT YET** | Search field, subject/type/grade filters, AI suggestion box, and tutor cards need semantic label verification. | Screen-reader users |
+| 3 | Find Tutors | Focus order | **NOT YET** | Verify logical reading/tab order across search, filters, AI box, tutor cards, and actions. | Screen-reader and keyboard users |
+| 4 | Tutor Profile | Labels & actions | **NOT YET** | Verify profile details, ratings, availability slots, and "Book this tutor" action are announced clearly. | Screen-reader users |
+| 5 | All screens | Colour and contrast | **NOT YET** | Verify Material 3 theme contrast and ensure status (booking status, ratings, errors) uses text/icons in addition to colour. | Users with colour-vision differences |
+| 6 | All screens | Touch targets | **NOT YET** | Verify interactive chips, buttons, and icon controls meet minimum 48x48 dp touch targets. | Users with motor difficulties |
+| 7 | All screens | Text scaling (no clipping) | **NOT YET** | Test layouts at larger text scale factors (e.g., 1.3x–1.5x) to ensure no clipped or hidden text. | Users needing larger text |
+| 8 | All screens & `_AppShell` | Zero overflow at 360 px & 900 px | **NOT YET** | Verify responsive layouts and add automated widget tests at `Size(360, 800)` and `Size(900, 800)`. | Mobile & tablet users |
+| 9 | Sign In, Book Session, My Bookings, Edit Profile, Leave Review, Account Overview | Full-screen audit | **NOT YET** | Expand first-pass audit to all app screens after final theme and feature updates. | All users |
 
 ## Automated Accessibility Tests
 
-Automated accessibility tests should check labels, contrast, and minimum interactive target sizes. Findings should be added after running the tests.
+- **Status:** **NOT YET** (Scheduled for T2.1 widget tests: icon-button tooltip checks and 360 px / 900 px overflow checks).
 
-## Additional Accessibility Considerations
+## Next Actions Before Final Submission
 
-- Provide meaningful labels for interactive widgets.
-- Maintain a logical screen-reader focus order.
-- Use text or icons in addition to colour.
-- Support larger text without clipping.
-- Maintain sufficient contrast between text and backgrounds.
-- Ensure interactive controls have comfortable touch targets.
+1. Complete Theme, responsive (`360 px` / `900 px`), and icon-button label fixes across all screens and `_AppShell`.
+2. Run automated accessibility and overflow widget tests.
+3. Re-verify every row above and update `NOT YET` to `PASS` with test evidence before tagging `final`.
 
-## Recommended Improvements
+---
 
-- Review semantic labels on both screens.
-- Check focus traversal through all interactive elements.
-- Improve any controls with insufficient touch targets.
-- Verify that larger text does not overflow.
-- Recheck accessibility after changes.
-## M1 UI State Audit
+## M1 UI State Audit (Archived from `c1aea74`)
 
 The following M1 screens and supporting providers were inspected for loading, error, empty, success, validation, and action-feedback states.
 
@@ -57,7 +50,7 @@ The following M1 screens and supporting providers were inspected for loading, er
 ### Reviews
 
 - Review submission provides validation, loading, error, success, duplicate-review, and retry feedback.
-- Review booking lookup currently uses `seedBookings`; integration with the active bookings provider needs attention.
+- Review booking lookup currently uses `seedBookings`; integration with the active bookings provider needs attention (`reviewBookingProvider` now reads `bookingsProvider` first with `seedBookings` fallback for isolated tests).
 
 ### Tutors
 
@@ -78,5 +71,4 @@ The following M1 screens and supporting providers were inspected for loading, er
 5. Add appropriate feedback for missing subjects, availability, and tutor data.
 6. Review all findings with the team before implementing changes.
 
-**Audit status:** Code inspection completed. Findings documented for team review. Accessibility checks and automated accessibility tests remain to be verified.
-
+**Audit status:** Code inspection completed. Findings documented for team review; fixes are being addressed across M2/Final PRs.
