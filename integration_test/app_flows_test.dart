@@ -8,9 +8,13 @@ import 'package:tutor_finder/core/data/fake_seed_data.dart';
 import 'package:tutor_finder/features/auth/data/in_memory_auth_repository.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
+import 'package:tutor_finder/features/tutors/data/shared_prefs_ai_consent_repository.dart';
 import 'package:tutor_finder/features/tutors/data/shared_prefs_filter_repository.dart';
+import 'package:tutor_finder/features/tutors/domain/ai_suggestion_service.dart';
 import 'package:tutor_finder/features/tutors/domain/subject.dart';
 import 'package:tutor_finder/features/tutors/domain/subject_repository.dart';
+import 'package:tutor_finder/features/tutors/domain/tutor_profile.dart';
+import 'package:tutor_finder/features/tutors/presentation/ai_suggestion_box.dart';
 import 'package:tutor_finder/features/tutors/presentation/subject_providers.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 
@@ -22,6 +26,26 @@ class _FakeSubjectRepository implements SubjectRepository {
   }) async => seedSubjects;
 }
 
+/// Stands in for the live AI backend and records every problem it receives.
+class _FakeLiveAiService implements AiSuggestionService {
+  final problems = <String>[];
+
+  @override
+  Future<AiSuggestionResult> suggest(
+    String problem, {
+    required List<TutorProfile> tutors,
+    required List<Subject> subjects,
+  }) async {
+    problems.add(problem);
+    return AiSuggestionResult(
+      subjectName: 'Physics',
+      suggestedTutors: tutors.take(1).toList(),
+      reason: 'Live match for your problem.',
+      source: AiSuggestionSource.live,
+    );
+  }
+}
+
 /// Starts the whole app signed out, with in-memory repositories (demo mode).
 ///
 /// Saved preferences are wiped unless [restart] is true, which keeps them
@@ -29,6 +53,7 @@ class _FakeSubjectRepository implements SubjectRepository {
 Future<ProviderContainer> _startApp(
   WidgetTester tester, {
   bool restart = false,
+  AiSuggestionService? liveAi,
 }) async {
   final authRepository = InMemoryAuthRepository();
   await authRepository.signOut();
@@ -46,6 +71,12 @@ Future<ProviderContainer> _startApp(
       subjectRepositoryProvider.overrideWith((ref) => _FakeSubjectRepository()),
       filterPreferencesRepositoryProvider.overrideWithValue(
         SharedPrefsFilterRepository(preferences),
+      ),
+      aiConsentRepositoryProvider.overrideWithValue(
+        SharedPrefsAiConsentRepository(preferences),
+      ),
+      liveAiSuggestionServiceProvider.overrideWithValue(
+        liveAi ?? _FakeLiveAiService(),
       ),
     ],
   );
@@ -72,13 +103,19 @@ Finder _bookingButton(String studentName, String label) => find.descendant(
   matching: find.widgetWithText(FilledButton, label),
 );
 
-/// Scrolls the current screen until [finder] is visible, then taps it.
-Future<void> _scrollAndTap(WidgetTester tester, Finder finder) async {
+/// Scrolls the current screen until [finder] is visible.
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(
     finder,
     200,
     scrollable: find.byType(Scrollable).first,
   );
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls the current screen until [finder] is visible, then taps it.
+Future<void> _scrollAndTap(WidgetTester tester, Finder finder) async {
+  await _scrollTo(tester, finder);
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
@@ -114,17 +151,59 @@ void main() {
     await _signInAs(tester, container, 'u2');
 
     await tester.enterText(find.byType(TextField).first, 'Yonas');
-    await tester.tap(find.widgetWithText(FilterChip, 'Skills'));
-    await tester.pumpAndSettle();
+    await _scrollAndTap(tester, find.widgetWithText(FilterChip, 'Skills'));
 
     final restarted = await _startApp(tester, restart: true);
     await _signInAs(tester, restarted, 'u2');
 
+    expect(find.widgetWithText(TextField, 'Yonas'), findsOneWidget);
+    await _scrollTo(tester, find.widgetWithText(FilterChip, 'Skills'));
     final skills = tester.widget<FilterChip>(
       find.widgetWithText(FilterChip, 'Skills'),
     );
     expect(skills.selected, isTrue);
-    expect(find.widgetWithText(TextField, 'Yonas'), findsOneWidget);
+  });
+
+  testWidgets('AI suggestions respect the Live AI consent choice', (
+    tester,
+  ) async {
+    final liveAi = _FakeLiveAiService();
+    final container = await _startApp(tester, liveAi: liveAi);
+    await _signInAs(tester, container, 'u2');
+
+    const problem = "Newton's laws in physics";
+    final suggestButton = find.text('Get AI Suggestion');
+
+    final problemField = find.descendant(
+      of: find.byType(AiSuggestionBox),
+      matching: find.byType(TextField),
+    );
+
+    // First request: the consent dialog appears and the student declines.
+    await _scrollTo(tester, problemField);
+    await tester.enterText(problemField, problem);
+    await tester.pumpAndSettle();
+    await _scrollAndTap(tester, suggestButton);
+    expect(find.text('Choose how AI suggestions work'), findsOneWidget);
+    await tester.tap(find.text('Use Local'));
+    await tester.pumpAndSettle();
+
+    expect(liveAi.problems, isEmpty);
+    expect(
+      find.textContaining('your problem was not sent to the AI backend'),
+      findsWidgets,
+    );
+
+    // The student turns Live AI on and asks again.
+    await _scrollAndTap(
+      tester,
+      find.widgetWithText(SwitchListTile, 'Use Live AI'),
+    );
+    await _scrollAndTap(tester, suggestButton);
+
+    expect(find.text('Choose how AI suggestions work'), findsNothing);
+    expect(liveAi.problems, [problem]);
+    expect(find.textContaining('Generated by Live AI'), findsOneWidget);
   });
 
   testWidgets('a new student signs up and lands on Find Tutors', (
