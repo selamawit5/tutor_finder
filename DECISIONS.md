@@ -1,25 +1,94 @@
 # Architectural & Engineering Decisions
 
-## ADR-001: Repository Interfaces Over Direct Data-Source Calls in UI
-- **Status:** Accepted
-- **Context:** Features span Firebase Auth, Cloud Firestore, Drift local caching, `SharedPreferences`, REST subjects, camera permissions, and AI suggestions.
-- **Decision:** Keep UI/presentation layers dependent on domain repository/service interfaces and Riverpod providers rather than concrete data implementations.
-- **Consequences:** Simplifies failure-path unit testing, avoids leaking backend/SDK exceptions into widgets, and allows swapping implementations safely.
+## ADR-001: Repository Interfaces and Riverpod Providers
 
-## ADR-002: Split Local Persistence Between Drift and `SharedPreferences`
 - **Status:** Accepted
-- **Context:** The app needs relational/structured caching for tutor data alongside lightweight key-value filter state that survives restarts.
-- **Decision:** Use Drift for cached tutor records and `SharedPrefsFilterRepository` (wired at startup) for search/filter preferences.
-- **Consequences:** Filter state restores reliably on launch without overcomplicating simple preference writes; requires keeping cache invalidation aligned with Firestore updates.
 
-## ADR-003: Consent-Gated AI Suggestions with Deterministic Fallback
-- **Status:** Accepted
-- **Context:** AI-assisted recommendations can fail offline or raise privacy concerns if triggered implicitly.
-- **Decision:** Gate `AiSuggestionService` behind explicit user consent and UI disclosure, falling back to non-AI/offline behavior when declined or unavailable.
-- **Consequences:** Preserves core discovery flows offline and documents clear user control in `PRIVACY.md` and `AI_FEATURE.md`.
+- **Context:** The application uses multiple data sources, including
+  Firebase Authentication, Cloud Firestore, Drift, SharedPreferences,
+  and REST services.
 
-## ADR-004: Environment Separation via Flavours & Security Rules
+- **Decision:** Keep presentation layers dependent on repository and
+  service interfaces exposed through Riverpod providers rather than
+  directly accessing concrete data sources.
+
+- **Rationale:** This separates UI behavior from data implementation,
+  supports isolated testing, and allows implementations to be replaced
+  without unnecessarily changing presentation code.
+
+## ADR-002: Separate Local Persistence Responsibilities
+
 - **Status:** Accepted
-- **Context:** Development requires emulators and local REST testing, while production requires real endpoints and strict document ownership.
-- **Decision:** Separate `development` and `production` Android flavours/configs and enforce per-collection access in `firestore.rules` (`users`, `tutorProfiles`, `bookings`, `reviews`).
-- **Consequences:** Reduces accidental prod writes during QA and makes emulator rule tests a repeatable CI/verification gate.
+
+- **Context:** Tutor profiles need structured local caching, while
+  search preferences and AI consent require lightweight local storage.
+
+- **Decision:** Use Drift for cached tutor profiles and SharedPreferences
+  for search/filter preferences and AI consent.
+
+- **Rationale:** Drift supports structured tutor caching and retrieval.
+  SharedPreferences is suitable for small key-value settings that
+  must persist across application restarts.
+
+## ADR-003: Explicit Consent for Live AI Suggestions
+
+- **Status:** Accepted
+
+- **Context:** Live AI suggestions send a student's problem description
+  and available subject names to the configured backend and AI service.
+
+- **Decision:** Require explicit user consent before using Live AI.
+  When consent is declined, use local keyword-based suggestions.
+  When a network failure occurs, fall back to local suggestions.
+
+- **Rationale:** This gives users control over optional AI data sharing
+  while preserving local suggestions when Live AI is declined or a
+  network failure prevents the request.
+
+## ADR-004: Opt-in Firebase Emulator Configuration
+
+- **Status:** Accepted
+
+- **Context:** Development and testing may require Firebase emulators,
+  while ordinary application runs should use the Firebase project
+  configured for the application.
+
+- **Decision:** Control emulator usage through the
+  `USE_FIREBASE_EMULATORS` Dart environment setting. Emulator usage
+  defaults to disabled and can be enabled explicitly for development.
+
+- **Rationale:** This prevents ordinary application runs from
+  unintentionally depending on locally running emulators and makes
+  emulator testing an explicit configuration choice.
+
+## ADR-005: Firestore Security Rules for Cloud Data Access
+
+- **Status:** Accepted
+
+- **Context:** Account profiles, tutor profiles, bookings, and reviews
+  are stored in Cloud Firestore and require different access policies.
+
+- **Decision:** Enforce collection-specific validation and access
+  restrictions through `firestore.rules`.
+
+- **Rationale:** The rules restrict account profile access, control
+  tutor profile writes, limit booking access to participants, and
+  restrict review creation and deletion according to the associated
+  booking and reviewer.
+
+## ADR-006: Remote Tutor Repository with Local Cache Fallback
+
+- **Status:** Accepted
+
+- **Context:** Tutor profiles are stored remotely in Firestore, but
+  users may need previously cached tutor information when remote
+  access is unavailable.
+
+- **Decision:** Use the Firestore tutor repository through a cached
+  repository that stores tutor profiles locally with Drift and can
+  retrieve cached profiles when remote requests fail.
+
+- **Rationale:** This improves repeat access to tutor information and
+  provides a limited fallback when the remote service is unavailable.
+  The local cache is not treated as a replacement for the remote
+  source of truth.
