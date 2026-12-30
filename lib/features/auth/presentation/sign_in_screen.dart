@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutor_finder/core/data/fake_seed_data.dart';
+import 'package:tutor_finder/core/theme/responsive_body.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/auth/presentation/widgets/auth_error_banner.dart';
@@ -40,9 +41,7 @@ class SignInScreen extends ConsumerWidget {
       return;
     }
 
-    // All validation returns occur before submitting is enabled.
     formNotifier.setSubmitting(true);
-
     var succeeded = false;
 
     try {
@@ -82,18 +81,26 @@ class SignInScreen extends ConsumerWidget {
     WidgetRef ref,
     AppUser user,
   ) async {
+    final formNotifier = ref.read(signInFormProvider.notifier);
     final errorNotifier = ref.read(authErrorProvider.notifier);
     errorNotifier.clear();
+    formNotifier.setSubmitting(true);
 
+    var succeeded = false;
     try {
       await ref.read(authProvider.notifier).switchDemoUser(user);
-
-      if (!context.mounted) return;
-
-      context.go('/tutors');
+      succeeded = true;
     } catch (error) {
       if (!context.mounted) return;
       errorNotifier.show(error.toString());
+    } finally {
+      if (context.mounted) {
+        formNotifier.setSubmitting(false);
+      }
+    }
+
+    if (succeeded && context.mounted) {
+      context.go('/tutors');
     }
   }
 
@@ -115,12 +122,12 @@ class SignInScreen extends ConsumerWidget {
     final isFirebaseMode = ref.watch(isFirebaseModeProvider);
     final authSession = ref.watch(authStateProvider);
     final errorMessage = ref.watch(authErrorProvider);
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     final sessionError = authSession.hasError
         ? authSession.error.toString()
         : null;
-
     final visibleError = errorMessage ?? sessionError;
 
     final demoUsers = seedUsers
@@ -129,9 +136,9 @@ class SignInScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tutor Finder')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
+      body: ResponsiveBody(
         child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
             if (authSession.isLoading && !form.isSubmitting) ...[
               const LinearProgressIndicator(),
@@ -152,22 +159,26 @@ class SignInScreen extends ConsumerWidget {
 
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.school_outlined,
-                      size: 42,
-                      color: colorScheme.primary,
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.school_outlined,
+                        size: 32,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
                     ),
-                    const SizedBox(width: 16),
-                    const Expanded(
+                    const SizedBox(width: 14),
+                    Expanded(
                       child: Text(
                         'Find trusted tutors for school subjects & skills',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: theme.textTheme.titleMedium,
                       ),
                     ),
                   ],
@@ -177,7 +188,7 @@ class SignInScreen extends ConsumerWidget {
             const SizedBox(height: 20),
             Text(
               form.isSignUp ? 'Create your account' : 'Welcome back',
-              style: Theme.of(context).textTheme.headlineSmall,
+              style: theme.textTheme.headlineSmall,
             ),
             const SizedBox(height: 16),
 
@@ -189,7 +200,6 @@ class SignInScreen extends ConsumerWidget {
                 decoration: const InputDecoration(
                   labelText: 'Full name',
                   prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 16),
@@ -203,7 +213,6 @@ class SignInScreen extends ConsumerWidget {
               decoration: const InputDecoration(
                 labelText: 'Email address',
                 prefixIcon: Icon(Icons.email_outlined),
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -217,7 +226,6 @@ class SignInScreen extends ConsumerWidget {
               decoration: const InputDecoration(
                 labelText: 'Password',
                 prefixIcon: Icon(Icons.lock_outline),
-                border: OutlineInputBorder(),
               ),
               onFieldSubmitted: form.isSubmitting
                   ? null
@@ -225,10 +233,7 @@ class SignInScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 20),
 
-            const Text(
-              'Select your role',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
+            Text('Select your role', style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
 
             Wrap(
@@ -292,10 +297,7 @@ class SignInScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               const Divider(),
               const SizedBox(height: 16),
-              Text(
-                'Quick Demo Login',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('Quick Demo Login', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               const Text('Choose a sample account to explore the application.'),
               const SizedBox(height: 16),

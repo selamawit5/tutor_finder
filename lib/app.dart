@@ -13,6 +13,8 @@ class TutorFinderApp extends ConsumerWidget {
       title: 'Tutor Finder',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.system,
       routerConfig: router,
     );
   }
