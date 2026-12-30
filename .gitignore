@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+# Release signing secrets (never commit)
+android/key.properties
+key.properties
+*.jks
+*.keystore
+storePassword=selamawit
+keyPassword= selamawit
+keyAlias=upload
+storeFile=C:/Users/hp/tutor-finder-upload.jks
