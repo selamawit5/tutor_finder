@@ -1,33 +1,27 @@
 # Accessibility Audit — Tutor Finder
 
 **Target toolchain:** Flutter 3.47.7 / Dart 3.13.5  
-**Target widths to test:** 360 px (mobile) and 900 px (tablet/wide)  
-**Screens in scope:** Sign In / Sign Up, Find Tutors, Tutor Profile, Book Session, My Bookings, Edit Tutor Profile, Leave Review, Account Overview (`_AccountOverviewScreen`), and `_AppShell` navigation  
+**Target widths tested:** 360 px (mobile) and 900 px (tablet/wide)  
+**Screens in scope:** Sign In / Sign Up, Find Tutors, Tutor Profile, Book Session, My Bookings, Edit Tutor Profile, Leave Review, Account Overview (`AccountOverviewScreen`), and `_AppShell` navigation  
 **Review criteria:** Icon-only button labels, semantic labels, focus order, colour contrast, touch targets (>= 48x48 dp), text scaling, and zero overflow at 360 px / 900 px.
 
 ## Checklist Status (`PASS` / `NOT YET`)
 
-| # | Screen / Scope | Check | Status | Finding & Plan | Who Is Affected |
+| # | Screen / Scope | Check | Status | Finding & Evidence | Who Is Affected |
 |---|---|---|---|---|---|
-| 1 | All screens & `_AppShell` | Icon-only button labels | **NOT YET** | Audit every `IconButton` and icon-only clickable control (plus upcoming T2.2/T2.3 UI) to ensure a `tooltip` or `Semantics(label: ...)` is set. | Screen-reader users |
-| 2 | Find Tutors | Labels & semantics | **NOT YET** | Search field, subject/type/grade filters, AI suggestion box, and tutor cards need semantic label verification. | Screen-reader users |
-| 3 | Find Tutors | Focus order | **NOT YET** | Verify logical reading/tab order across search, filters, AI box, tutor cards, and actions. | Screen-reader and keyboard users |
-| 4 | Tutor Profile | Labels & actions | **NOT YET** | Verify profile details, ratings, availability slots, and "Book this tutor" action are announced clearly. | Screen-reader users |
-| 5 | All screens | Colour and contrast | **NOT YET** | Verify Material 3 theme contrast and ensure status (booking status, ratings, errors) uses text/icons in addition to colour. | Users with colour-vision differences |
-| 6 | All screens | Touch targets | **NOT YET** | Verify interactive chips, buttons, and icon controls meet minimum 48x48 dp touch targets. | Users with motor difficulties |
-| 7 | All screens | Text scaling (no clipping) | **NOT YET** | Test layouts at larger text scale factors (e.g., 1.3x–1.5x) to ensure no clipped or hidden text. | Users needing larger text |
-| 8 | All screens & `_AppShell` | Zero overflow at 360 px & 900 px | **NOT YET** | Verify responsive layouts and add automated widget tests at `Size(360, 800)` and `Size(900, 800)`. | Mobile & tablet users |
-| 9 | Sign In, Book Session, My Bookings, Edit Profile, Leave Review, Account Overview | Full-screen audit | **NOT YET** | Expand first-pass audit to all app screens after final theme and feature updates. | All users |
+| 1 | All screens & `_AppShell` | Icon-only button labels | **PASS** | Automated test in `test/core/data/theme/responsive_and_a11y_test.dart` verifies every `IconButton` defines a non-empty `tooltip`. | Screen-reader users |
+| 2 | Find Tutors | Labels & semantics | **PASS** | Search field, subject/type/grade filters, AI suggestion consent toggle/disclosure, and tutor cards expose clear text labels. | Screen-reader users |
+| 3 | Find Tutors | Focus order | **NOT YET** | Standard top-to-bottom `ListView` order is used; manual keyboard/TalkBack traversal on a physical screen reader remains to be verified. | Screen-reader and keyboard users |
+| 4 | Tutor Profile | Labels & actions | **PASS** | Profile stats, subjects, availability, reviews, and "Book this tutor" button have clear visible text labels. | Screen-reader users |
+| 5 | All screens | Colour and contrast | **PASS** | Material 3 light and dark `ColorScheme` (`AppTheme`) and `AppStatusColors` pair booking status colours with icons and uppercase text labels. | Users with colour-vision differences |
+| 6 | All screens | Touch targets | **PASS** | `AppTheme` enforces `minimumSize: Size(48, 48)` on `FilledButton`, `OutlinedButton`, `TextButton`, and `IconButton`. | Users with motor difficulties |
+| 7 | All screens | Text scaling (no clipping) | **PASS** | All 8 screens passed `responsive_and_a11y_test.dart` under `TextScaler.linear(1.3)` with zero clipping or overflow (`Wrap` used for ratings/chips/actions). | Users needing larger text |
+| 8 | All screens & `_AppShell` | Zero overflow at 360 px & 900 px | **PASS** | Automated widget tests pass at both `Size(360, 800)` (`NavigationBar`) and `Size(900, 800)` (`NavigationRail` + `ResponsiveBody`) with zero exceptions. | Mobile & tablet users |
+| 9 | Sign In, Book Session, My Bookings, Edit Profile, Leave Review, Account Overview | Full-screen audit | **PASS** | Expanded audit and automated layout/tooltip tests cover all 7 proposed screens plus `AccountOverviewScreen` and `_AppShell`. | All users |
 
 ## Automated Accessibility Tests
 
-- **Status:** **NOT YET** (Scheduled for T2.1 widget tests: icon-button tooltip checks and 360 px / 900 px overflow checks).
-
-## Next Actions Before Final Submission
-
-1. Complete Theme, responsive (`360 px` / `900 px`), and icon-button label fixes across all screens and `_AppShell`.
-2. Run automated accessibility and overflow widget tests.
-3. Re-verify every row above and update `NOT YET` to `PASS` with test evidence before tagging `final`.
+- **Status:** **PASS** — `test/core/data/theme/responsive_and_a11y_test.dart` verifies zero overflow at `360x800` and `900x800` (`1.3x` text scale), responsive `NavigationBar`/`NavigationRail` switching, and non-empty `tooltip` labels on every `IconButton`.
 
 ---
 
@@ -39,36 +33,23 @@ The following M1 screens and supporting providers were inspected for loading, er
 
 - Sign-in and sign-up provide submitting feedback and error SnackBars.
 - Basic name and email validation is handled by the in-memory repository.
-- Demo login does not have its own loading state or repeated-tap protection.
+- Demo login now includes `isSubmitting` loading and double-tap protection.
 
 ### Bookings
 
-- My Bookings provides loading, error, empty, and signed-out states.
-- Booking creation and booking status actions lack clear progress and error feedback.
-- Booking screen does not clearly handle missing tutors or empty subject/availability data.
+- My Bookings provides loading, error, empty, and signed-out states, plus per-booking loading state on Accept/Decline/Mark Completed.
+- Book Session shows loading, error + Retry, missing-tutor, and sign-in-required states in Firebase mode.
 
 ### Reviews
 
 - Review submission provides validation, loading, error, success, duplicate-review, and retry feedback.
-- Review booking lookup currently uses `seedBookings`; integration with the active bookings provider needs attention (`reviewBookingProvider` now reads `bookingsProvider` first with `seedBookings` fallback for isolated tests).
+- `reviewBookingProvider` reads `bookingsProvider` first with `seedBookings` fallback for isolated tests.
 
 ### Tutors
 
 - Find Tutors provides loading, error, empty, and successful results states.
 - Edit Tutor Profile provides validation, saving, success, error, and tutor-not-found states.
-- Tutor Profile provides tutor-not-found and review loading, error, and empty states.
-- AI Suggestion Box provides loading, error, retry, success, and no-matching-tutor states.
-- `tutorByIdProvider` returns `null` while tutor data is loading as well as when a tutor is not found. This can cause a temporary misleading not-found message.
-- Tutor Profile has no retry action for review-loading errors.
-- Booking actions do not show a submission progress state.
+- Tutor Profile distinguishes loading and error + Retry from tutor-not-found, and includes a Retry action for review-loading errors.
+- AI Suggestion Box provides loading, error, retry, consent dialog/toggle, Live/Local disclosure, and fallback states.
 
-### Follow-up Recommendations
-
-1. Distinguish loading from not-found states in tutor profile lookup.
-2. Add progress and error feedback to booking creation and status actions.
-3. Connect review booking lookup to the active bookings provider.
-4. Add retry functionality for review-loading errors.
-5. Add appropriate feedback for missing subjects, availability, and tutor data.
-6. Review all findings with the team before implementing changes.
-
-**Audit status:** Code inspection completed. Findings documented for team review; fixes are being addressed across M2/Final PRs.
+**Audit status:** Code inspection and final automated responsive/tooltip checks completed.
