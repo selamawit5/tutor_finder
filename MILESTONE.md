@@ -100,3 +100,47 @@ flutter test
 Text
 PS C:\Users\hp\mobile-application-development-course\tutor_finder> flutter test
 00:09 +33: All tests passed!
+```
+
+# Final Submission — Tutor Finder
+
+## 1. What Is Done and What Is Not
+
+### Done
+- All "must" and "should" stories: sign up / sign in by role, search and filter tutors, tutor profiles, booking with accept / refuse / complete, reviews.
+- Data: Firebase Auth and Cloud Firestore, a `shelf` REST backend (subjects and AI), drift cache and shared_preferences (filters and AI consent survive a restart), each behind a repository interface.
+- Device feature: camera profile photo with messages for denied access, no camera and upload failure.
+- AI feature: tutor suggestions with a consent dialog, Live AI or local matching, and a disclosure on every result (`AI_FEATURE.md`).
+- Testing: unit and widget tests, a failure-path test for every repository, 5 integration tests, Firestore rules tests, GitHub Actions CI with coverage floors.
+- Release: `development` and `production` flavours, app icon, splash screen, version number, signed production APK.
+- Documents: README with screenshots and architecture diagram, `DECISIONS.md`, `PRIVACY.md`, `AI_USAGE.md`, `ACCESSIBILITY.md`, `RELEASE.md`.
+
+
+## 2. Who Did What (Final Phase Pull Requests)
+
+| Member | Authored | Reviewed |
+|---|---|---|
+| Selamawit Amare | #37 theme and responsive layouts, #40 flavours / icon / splash, #42 release and accessibility checklists | #33, #35, #39 |
+| Rediet Assefa | #35 filter persistence, #36 camera profile photo, #38 repository failure-path tests | #32, #37, #41 |
+| Melkamu Philipose | #34 Firestore rules tests, #39 AI with consent, #45 privacy and decisions | #40 |
+| Tsegaye Shewamare | #32 analyzer fix, #33 CI, #41 and #43 integration tests, #46 final merge and docs | #34, #38, #45 |
+
+## 3. Group Self-Score
+
+| Area | Points | Score | Evidence |
+|---|---|---|---|
+| Functionality | 20 | 20 / 20 | Every must and should story works end to end (sign up, search and filter, profile, booking accept/refuse/complete, review), and empty lists, no network and invalid input each show a message. |
+| Architecture and code quality | 15 | 15 / 15 | Feature-first folders, state in Riverpod providers, immutable freezed models, every data source behind a repository interface, and `flutter analyze --fatal-infos` is clean in CI. |
+| Data and backend | 15 | 15 / 15 | Firebase Auth and Firestore, the shelf REST backend and drift/shared_preferences are each behind an interface, filters and AI consent survive a restart, screens show loading, error and empty states, and 38 Firestore rules tests pass. |
+| Testing | 15 | 15 / 15 | Every repository has a failure-path test (#38), five integration tests cover the main stories, CI enforces at least 60 % app coverage and 80 % backend coverage, and CI is green. |
+| Device feature | 5 | 5 / 5 | The camera profile photo shows a distinct message for denied access, no camera and upload failure, and the photo service is injected through a provider and tested with fakes. |
+| AI feature | 5 | 5 / 5 | AI suggestions ask for consent, disclose Live AI or Local on every result, fall back to local matching when the backend fails, never act without the user tapping a tutor, and are tested with a fake service. |
+| User experience and accessibility | 10 | 10 / 10 | A consistent Material 3 light and dark theme, no overflow at 360 px and 900 px, semantics labels on icon-only buttons, and contrast checked in `ACCESSIBILITY.md` and accessibility tests. |
+| Documentation | 5 | 5 / 5 | README has screenshots, TA setup steps and an architecture diagram, `DECISIONS.md` has three or more decisions with reasons, and `AI_USAGE.md` lists generated files, changes, errors found and AI-use levels. |
+| Process | 5 | 5 / 5 | Every member authored merged pull requests and reviewed another member's pull request in each milestone, merges keep each member's commits, and `m1`, `m2` and `final` are tagged. |
+| Release | 5 | 5 / 5 | `development` and `production` flavours with separate application ids, app icon, splash screen and version number, `PRIVACY.md` with the data-safety table, and the signed production APK attached to the `final` release. |
+
+**Total: 100 / 100**
+
+## 4. Analyzer and Test Output (Run on Tagged Commit)
+
