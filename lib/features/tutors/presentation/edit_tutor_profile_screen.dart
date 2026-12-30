@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutor_finder/core/theme/responsive_body.dart';
-import 'package:tutor_finder/features/auth/data/profile_photo_service.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/tutors/domain/tutor_profile.dart';
@@ -35,8 +35,6 @@ class _EditTutorProfileScreenState
   bool _initialized = false;
   bool _saving = false;
   bool _uploadingPhoto = false;
-
-  ProfilePhotoService? _photoService;
   String? _photoUrl;
 
   @override
@@ -93,7 +91,7 @@ class _EditTutorProfileScreenState
     setState(() => _uploadingPhoto = true);
 
     try {
-      final photoService = _photoService ??= ProfilePhotoService();
+      final photoService = ref.read(profilePhotoServiceProvider);
       final photo = await photoService.capturePhoto();
 
       if (photo == null || !mounted) return;
@@ -116,17 +114,27 @@ class _EditTutorProfileScreenState
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Profile photo updated!')));
-    } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not update photo: $error')));
+    } on PlatformException catch (error) {
+      _showPhotoError(switch (error.code) {
+        'camera_access_denied' || 'camera_access_restricted' =>
+          'Camera access is off. Allow it in your phone settings to take '
+              'a profile photo.',
+        'no_available_camera' => 'No camera was found on this device.',
+        _ => 'Could not take a photo. Please try again.',
+      });
+    } catch (_) {
+      _showPhotoError('Could not upload your photo. Please try again.');
     } finally {
       if (mounted) {
         setState(() => _uploadingPhoto = false);
       }
     }
+  }
+
+  void _showPhotoError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _save(TutorProfile tutor) async {

@@ -1,11 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutor_finder/features/auth/data/in_memory_auth_repository.dart';
+import 'package:tutor_finder/features/auth/data/profile_photo_service.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/domain/auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return InMemoryAuthRepository();
 });
+
+/// Takes and uploads profile photos. Replaced with a fake in tests.
+final profilePhotoServiceProvider = Provider<ProfilePhotoService>(
+  (ref) => ProfilePhotoService(),
+);
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);
 
