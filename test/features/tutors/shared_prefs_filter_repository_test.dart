@@ -66,4 +66,11 @@ void main() {
 
     expect(result, equals(const TutorFilter()));
   });
+  test('returns default filter when saved field has invalid type', () async {
+    await preferences.setString('last_tutor_filter', '{"searchQuery":123}');
+
+    final result = await repository.getLastFilter();
+
+    expect(result, equals(const TutorFilter()));
+  });
 }

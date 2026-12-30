@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,8 @@ class _MockFirestore extends Mock implements FirebaseFirestore {}
 // ignore: subtype_of_sealed_class
 class _MockCollectionRef extends Mock
     implements CollectionReference<Map<String, dynamic>> {}
+
+class _MockQuery extends Mock implements Query<Map<String, dynamic>> {}
 
 void main() {
   late FakeFirebaseFirestore firestore;
@@ -178,6 +182,36 @@ void main() {
         failingRepo.getReviewsForTutor('t1'),
         throwsA(isA<StorageException>()),
       );
+    });
+
+    test('watchReviewsForTutor maps stream FirebaseException into StorageException', () async {
+      final mockFirestore = _MockFirestore();
+      final mockCollection = _MockCollectionRef();
+      final mockQuery = _MockQuery();
+
+      final controller =
+          StreamController<QuerySnapshot<Map<String, dynamic>>>();
+
+      when(() => mockFirestore.collection('reviews'))
+          .thenReturn(mockCollection);
+
+      when(() => mockCollection.where('tutorId', isEqualTo: 't1'))
+          .thenReturn(mockQuery);
+      when(() => mockQuery.snapshots()).thenAnswer((_) => controller.stream);
+
+      final failingRepo = FirestoreReviewRepository(firestore: mockFirestore);
+
+      final expectation = expectLater(
+        failingRepo.watchReviewsForTutor('t1'),
+        emitsError(isA<StorageException>()),
+      );
+
+      controller.addError(
+        FirebaseException(plugin: 'cloud_firestore', message: 'unavailable'),
+      );
+
+      await expectation;
+      await controller.close();
     });
   });
 }
