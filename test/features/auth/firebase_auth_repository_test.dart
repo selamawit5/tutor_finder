@@ -142,5 +142,25 @@ void main() {
         throwsA(isA<AuthException>()),
       );
     });
+
+    test('updatePhotoUrl updates the Firestore user profile', () async {
+      final user = await repository.signUp(
+        name: 'Test Student',
+        email: 'student@example.com',
+        password: 'password123',
+        role: UserRole.student,
+      );
+
+      const photoUrl = 'https://example.com/profile.jpg';
+
+      final updatedUser = await repository.updatePhotoUrl(photoUrl);
+
+      expect(updatedUser.photoUrl, photoUrl);
+      expect(repository.getCurrentUser()?.photoUrl, photoUrl);
+
+      final profile = await firestore.collection('users').doc(user.id).get();
+
+      expect(profile.data()?['photoUrl'], photoUrl);
+    });
   });
 }

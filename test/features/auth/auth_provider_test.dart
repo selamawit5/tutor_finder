@@ -52,5 +52,18 @@ void main() {
         expect(container.read(authProvider)?.role, UserRole.tutor);
       },
     );
+    test('should update the current user profile photo URL', () async {
+      // Arrange
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      const photoUrl = 'https://example.com/profile.jpg';
+
+      // Act
+      await container.read(authProvider.notifier).updatePhotoUrl(photoUrl);
+
+      // Assert
+      expect(container.read(authProvider)?.photoUrl, photoUrl);
+    });
   });
 }

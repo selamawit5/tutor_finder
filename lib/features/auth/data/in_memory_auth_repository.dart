@@ -99,6 +99,29 @@ class InMemoryAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AppUser> updatePhotoUrl(String photoUrl) async {
+    if (_currentUser == null) {
+      throw const AuthException('No user is currently signed in.');
+    }
+
+    final updatedUser = _currentUser!.copyWith(photoUrl: photoUrl);
+
+    final index = _users.indexWhere((user) => user.id == updatedUser.id);
+
+    if (index != -1) {
+      _users[index] = updatedUser;
+    }
+
+    _currentUser = updatedUser;
+
+    if (!_authController.isClosed) {
+      _authController.add(updatedUser);
+    }
+
+    return updatedUser;
+  }
+
+  @override
   Future<void> signOut() async {
     _currentUser = null;
     if (!_authController.isClosed) {
