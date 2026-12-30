@@ -15,6 +15,7 @@ class _MockFirestore extends Mock implements FirebaseFirestore {}
 class _MockCollectionRef extends Mock
     implements CollectionReference<Map<String, dynamic>> {}
 
+// ignore: subtype_of_sealed_class
 class _MockQuery extends Mock implements Query<Map<String, dynamic>> {}
 
 void main() {

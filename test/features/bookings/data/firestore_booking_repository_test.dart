@@ -9,6 +9,7 @@ import 'package:tutor_finder/features/bookings/domain/booking.dart';
 
 class _MockFirestore extends Mock implements FirebaseFirestore {}
 
+// ignore: subtype_of_sealed_class
 class _MockDocumentReference extends Mock
     implements DocumentReference<Map<String, dynamic>> {}
 
