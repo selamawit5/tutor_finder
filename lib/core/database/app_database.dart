@@ -1,9 +1,5 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:drift_flutter/drift_flutter.dart';
 import 'package:tutor_finder/features/tutors/data/tutor_profile_json.dart';
 import 'package:tutor_finder/features/tutors/domain/tutor_profile.dart';
 
@@ -80,19 +76,18 @@ class CachedTutorsDao extends DatabaseAccessor<AppDatabase>
 // Main application database.
 @DriftDatabase(tables: [CachedTutors], daos: [CachedTutorsDao])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+  AppDatabase([QueryExecutor? executor])
+    : super(
+        executor ??
+            driftDatabase(
+              name: 'tutor_finder',
+              web: DriftWebOptions(
+                sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+                driftWorker: Uri.parse('drift_worker.js'),
+              ),
+            ),
+      );
 
   @override
   int get schemaVersion => 1;
-}
-
-// Opens the local SQLite database.
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    final directory = await getApplicationDocumentsDirectory();
-
-    final file = File(p.join(directory.path, 'tutor_finder.sqlite'));
-
-    return NativeDatabase.createInBackground(file);
-  });
 }

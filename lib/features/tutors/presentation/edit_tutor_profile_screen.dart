@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutor_finder/core/theme/responsive_body.dart';
@@ -333,6 +333,7 @@ class _EditTutorProfileScreenState
               const SizedBox(height: 16),
               DropdownButtonFormField<EducationStatus>(
                 initialValue: _educationStatus,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Education status',
                   border: OutlineInputBorder(),
