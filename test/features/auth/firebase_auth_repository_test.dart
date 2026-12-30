@@ -109,6 +109,55 @@ void main() {
       expect(repository.getCurrentUser(), isNull);
     });
 
+    test('signIn rejects a profile with invalid field types', () async {
+      const uid = 'invalid-profile-user';
+
+      auth.mockUser = MockUser(uid: uid, email: 'invalid@example.com');
+
+      await firestore.collection('users').doc(uid).set({
+        'id': uid,
+        'name': 123,
+        'email': 'invalid@example.com',
+        'role': 'student',
+        'photoUrl': null,
+      });
+
+      await expectLater(
+        repository.signIn(
+          email: 'invalid@example.com',
+          password: 'password123',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+
+      expect(auth.currentUser, isNull);
+      expect(repository.getCurrentUser(), isNull);
+    });
+
+    test('signIn rejects a profile with an unknown role', () async {
+      const uid = 'unknown-role-user';
+
+      auth.mockUser = MockUser(uid: uid, email: 'unknown@example.com');
+
+      await firestore.collection('users').doc(uid).set({
+        'id': uid,
+        'name': 'Unknown User',
+        'email': 'unknown@example.com',
+        'role': 'administrator',
+        'photoUrl': null,
+      });
+
+      await expectLater(
+        repository.signIn(
+          email: 'unknown@example.com',
+          password: 'password123',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+
+      expect(auth.currentUser, isNull);
+      expect(repository.getCurrentUser(), isNull);
+    });
     test('signOut clears the current user', () async {
       await repository.signUp(
         name: 'Test Student',

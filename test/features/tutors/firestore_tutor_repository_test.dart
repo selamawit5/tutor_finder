@@ -43,6 +43,30 @@ void main() {
 
       expect(result, isNull);
     });
+    test(
+      'getTutorById throws FormatException for invalid education status',
+      () async {
+        await firestore.collection('tutorProfiles').doc('tutor-1').set({
+          'userId': 'tutor-1',
+          'name': 'Test Tutor',
+          'bio': 'Test biography',
+          'educationStatus': 'unknown_status',
+          'school': 'Test University',
+          'fieldOfStudy': 'Computer Science',
+          'subjectIds': <String>[],
+          'pricePerHour': 200,
+          'availability': <String>[],
+          'ratingAverage': 0.0,
+          'ratingCount': 0,
+          'photoUrl': null,
+        });
+
+        expect(
+          () => repository.getTutorById('tutor-1'),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
 
     test('updateTutorProfile updates an existing tutor', () async {
       final original = seedTutors.first;
@@ -74,9 +98,7 @@ void main() {
 
       await repository.upsertTutorProfile(original);
 
-      final updated = original.copyWith(
-        name: 'Updated Tutor Name',
-      );
+      final updated = original.copyWith(name: 'Updated Tutor Name');
 
       await repository.upsertTutorProfile(updated);
 
@@ -99,10 +121,7 @@ void main() {
     });
 
     test('getSubjects returns an unmodifiable list', () {
-      expect(
-        () => repository.getSubjects().clear(),
-        throwsUnsupportedError,
-      );
+      expect(() => repository.getSubjects().clear(), throwsUnsupportedError);
     });
 
     test('supports custom subjects', () {
@@ -117,4 +136,3 @@ void main() {
     });
   });
 }
-

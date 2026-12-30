@@ -9,6 +9,9 @@ import 'package:tutor_finder/features/bookings/domain/booking.dart';
 
 class _MockFirestore extends Mock implements FirebaseFirestore {}
 
+class _MockDocumentReference extends Mock
+    implements DocumentReference<Map<String, dynamic>> {}
+
 // ignore: subtype_of_sealed_class
 class _MockCollectionRef extends Mock
     implements CollectionReference<Map<String, dynamic>> {}
@@ -16,7 +19,9 @@ class _MockCollectionRef extends Mock
 void main() {
   late FakeFirebaseFirestore firestore;
   late FirestoreBookingRepository repository;
-
+  setUpAll(() {
+    registerFallbackValue(<String, dynamic>{});
+  });
   setUp(() {
     firestore = FakeFirebaseFirestore();
     repository = FirestoreBookingRepository(firestore: firestore);
@@ -162,5 +167,41 @@ void main() {
         throwsA(isA<StorageException>()),
       );
     });
+    test(
+      'maps FirebaseException when creating a booking into StorageException',
+      () async {
+        final mockFirestore = _MockFirestore();
+        final mockCollection = _MockCollectionRef();
+        final mockDocument = _MockDocumentReference();
+
+        when(() => mockFirestore.collection('bookings'))
+            .thenReturn(mockCollection);
+        when(() => mockCollection.doc()).thenReturn(mockDocument);
+        when(() => mockDocument.id).thenReturn('booking-1');
+
+        when(() => mockDocument.set(any<Map<String, dynamic>>())).thenThrow(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            message: 'permission-denied',
+          ),
+        );
+
+        final failingRepo = FirestoreBookingRepository(
+          firestore: mockFirestore,
+        );
+
+        await expectLater(
+          failingRepo.createBooking(
+            requestedById: 'student-1',
+            studentName: 'Test Student',
+            tutorId: 'tutor-1',
+            subjectId: 'subject-1',
+            start: DateTime(2026, 12, 30, 10),
+            durationMinutes: 60,
+          ),
+          throwsA(isA<StorageException>()),
+        );
+      },
+    );
   });
 }
