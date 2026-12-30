@@ -5,10 +5,9 @@ import 'package:tutor_finder/features/tutors/domain/tutor_repository.dart';
 
 class CachedTutorRepository implements TutorRepository {
   CachedTutorRepository({
-    required TutorRepository remoteRepository,
-    required CachedTutorsDao cache,
-  }) : _remoteRepository = remoteRepository,
-       _cache = cache;
+    required this._remoteRepository,
+    required this._cache,
+  });
 
   final TutorRepository _remoteRepository;
   final CachedTutorsDao _cache;
