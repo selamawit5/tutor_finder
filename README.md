@@ -45,7 +45,15 @@ for the data-safety table.
 
 ## Screenshots
 
-<!-- TODO: add screenshots in docs/screenshots/ -->
+Taken on an Android emulator with the development flavour.
+
+| Sign in | Create account | Find tutors and AI box |
+|---|---|---|
+| <img src="docs/screenshots/01_sign_in.png" width="220" alt="Sign in"> | <img src="docs/screenshots/02_sign_up.png" width="220" alt="Create account"> | <img src="docs/screenshots/03_find_tutors.png" width="220" alt="Find tutors and AI box"> |
+| Tutor list | Tutor profile | Book a session |
+| <img src="docs/screenshots/04_tutor_list.png" width="220" alt="Tutor list"> | <img src="docs/screenshots/05_tutor_profile.png" width="220" alt="Tutor profile"> | <img src="docs/screenshots/06_book_session.png" width="220" alt="Book a session"> |
+| Booking sent | AI consent | Local AI suggestion |
+| <img src="docs/screenshots/07_my_bookings.png" width="220" alt="Booking sent"> | <img src="docs/screenshots/08_ai_consent.png" width="220" alt="AI consent"> | <img src="docs/screenshots/09_ai_suggestion.png" width="220" alt="Local AI suggestion"> |
 
 ## Architecture
 
