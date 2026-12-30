@@ -38,6 +38,10 @@ class _FindTutorsScreenState extends ConsumerState<FindTutorsScreen> {
     final tutorsAsync = ref.watch(tutorsProvider);
     final tutors = ref.watch(filteredTutorsProvider);
     final filter = ref.watch(tutorFilterProvider);
+    // The saved filter loads after initState, so keep the field in sync.
+    ref.listen(tutorFilterProvider.select((f) => f.searchQuery), (_, query) {
+      if (_searchController.text != query) _searchController.text = query;
+    });
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final starColor =
