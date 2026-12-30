@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutor_finder/core/data/fake_seed_data.dart';
 import 'package:tutor_finder/core/errors/app_exception.dart';
+import 'package:tutor_finder/core/theme/app_theme.dart';
+import 'package:tutor_finder/core/theme/responsive_body.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/bookings/domain/booking.dart';
 import 'package:tutor_finder/features/bookings/presentation/bookings_provider.dart';
@@ -155,17 +157,38 @@ class _BookingListState extends ConsumerState<_BookingList> {
     return '$dayName $day/$month at $hour:$minute';
   }
 
-  Color _statusColor(BookingStatus status) {
+  (Color bg, Color fg, IconData icon) _statusStyle(
+    BuildContext context,
+    BookingStatus status,
+  ) {
+    final statusColors =
+        Theme.of(context).extension<AppStatusColors>() ?? AppStatusColors.light;
     switch (status) {
       case BookingStatus.pending:
-        return Colors.orange.shade800;
+        return (
+          statusColors.pendingContainer,
+          statusColors.onPendingContainer,
+          Icons.schedule,
+        );
       case BookingStatus.accepted:
-        return Colors.blue.shade700;
+        return (
+          statusColors.acceptedContainer,
+          statusColors.onAcceptedContainer,
+          Icons.check_circle_outline,
+        );
       case BookingStatus.declined:
       case BookingStatus.cancelled:
-        return Colors.red.shade700;
+        return (
+          statusColors.declinedContainer,
+          statusColors.onDeclinedContainer,
+          Icons.cancel_outlined,
+        );
       case BookingStatus.completed:
-        return Colors.green.shade700;
+        return (
+          statusColors.completedContainer,
+          statusColors.onCompletedContainer,
+          Icons.verified_outlined,
+        );
     }
   }
 
@@ -194,6 +217,7 @@ class _BookingListState extends ConsumerState<_BookingList> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     if (widget.bookings.isEmpty) {
       return Center(
         child: Padding(
@@ -203,107 +227,126 @@ class _BookingListState extends ConsumerState<_BookingList> {
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: widget.bookings.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final booking = widget.bookings[index];
-        final tutorName = _tutorName(booking.tutorId);
-        final subjectName = _subjectName(booking.subjectId);
-        final isUpdating = _updatingIds.contains(booking.id);
+    return ResponsiveBody(
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: widget.bookings.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final booking = widget.bookings[index];
+          final tutorName = _tutorName(booking.tutorId);
+          final subjectName = _subjectName(booking.subjectId);
+          final isUpdating = _updatingIds.contains(booking.id);
+          final (bgColor, fgColor, statusIcon) = _statusStyle(
+            context,
+            booking.status,
+          );
 
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.isTutorView
-                            ? 'Student: ${booking.studentName}'
-                            : 'Tutor: $tutorName',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Chip(
-                      label: Text(
-                        booking.status.name.toUpperCase(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                        ),
-                      ),
-                      backgroundColor: _statusColor(booking.status),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Subject: $subjectName \u2022 ${booking.durationMinutes} min',
-                ),
-                const SizedBox(height: 2),
-                Text('Time: ${_formatDateTime(booking.start)}'),
-                const SizedBox(height: 10),
-                if (!widget.isTutorView &&
-                    booking.status == BookingStatus.completed)
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.star_outline),
-                    label: const Text('Leave a Review'),
-                    onPressed: () {
-                      context.push('/bookings/${booking.id}/review');
-                    },
-                  ),
-                if (widget.isTutorView &&
-                    booking.status == BookingStatus.pending)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      FilledButton(
-                        onPressed: isUpdating
-                            ? null
-                            : () => _updateStatus(
-                                booking.id,
-                                BookingStatus.accepted,
-                              ),
-                        child: Text(isUpdating ? 'Updating...' : 'Accept'),
+                      Expanded(
+                        child: Text(
+                          widget.isTutorView
+                              ? 'Student: ${booking.studentName}'
+                              : 'Tutor: $tutorName',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
-                      OutlinedButton(
-                        onPressed: isUpdating
-                            ? null
-                            : () => _updateStatus(
-                                booking.id,
-                                BookingStatus.declined,
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: bgColor,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(statusIcon, size: 14, color: fgColor),
+                            const SizedBox(width: 4),
+                            Text(
+                              booking.status.name.toUpperCase(),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: fgColor,
+                                fontWeight: FontWeight.w700,
                               ),
-                        child: const Text('Decline'),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                if (widget.isTutorView &&
-                    booking.status == BookingStatus.accepted)
-                  FilledButton(
-                    onPressed: isUpdating
-                        ? null
-                        : () => _updateStatus(
-                            booking.id,
-                            BookingStatus.completed,
-                          ),
-                    child: Text(isUpdating ? 'Updating...' : 'Mark Completed'),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Subject: $subjectName \u2022 ${booking.durationMinutes} min',
                   ),
-              ],
+                  const SizedBox(height: 2),
+                  Text('Time: ${_formatDateTime(booking.start)}'),
+                  const SizedBox(height: 10),
+                  if (!widget.isTutorView &&
+                      booking.status == BookingStatus.completed)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.star_outline),
+                      label: const Text('Leave a Review'),
+                      onPressed: () {
+                        context.push('/bookings/${booking.id}/review');
+                      },
+                    ),
+                  if (widget.isTutorView &&
+                      booking.status == BookingStatus.pending)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton(
+                          onPressed: isUpdating
+                              ? null
+                              : () => _updateStatus(
+                                  booking.id,
+                                  BookingStatus.accepted,
+                                ),
+                          child: Text(isUpdating ? 'Updating...' : 'Accept'),
+                        ),
+                        OutlinedButton(
+                          onPressed: isUpdating
+                              ? null
+                              : () => _updateStatus(
+                                  booking.id,
+                                  BookingStatus.declined,
+                                ),
+                          child: const Text('Decline'),
+                        ),
+                      ],
+                    ),
+                  if (widget.isTutorView &&
+                      booking.status == BookingStatus.accepted)
+                    FilledButton(
+                      onPressed: isUpdating
+                          ? null
+                          : () => _updateStatus(
+                              booking.id,
+                              BookingStatus.completed,
+                            ),
+                      child: Text(
+                        isUpdating ? 'Updating...' : 'Mark Completed',
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

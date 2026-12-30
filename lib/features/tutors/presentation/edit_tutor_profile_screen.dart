@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tutor_finder/core/theme/responsive_body.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/tutors/domain/tutor_profile.dart';
@@ -81,7 +83,6 @@ class _EditTutorProfileScreenState
     if (!_formKey.currentState!.validate()) return;
 
     final price = double.tryParse(_priceController.text.trim());
-
     if (price == null || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter a valid hourly price.')),
@@ -108,17 +109,13 @@ class _EditTutorProfileScreenState
 
     try {
       await ref.read(tutorsProvider.notifier).saveProfile(updatedProfile);
-
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Tutor profile saved successfully!')),
       );
-
       await Navigator.of(context).maybePop();
     } catch (error) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not save tutor profile: $error')),
       );
@@ -134,6 +131,7 @@ class _EditTutorProfileScreenState
     final tutorsState = ref.watch(tutorsProvider);
     final tutor = ref.watch(tutorByIdProvider(widget.tutorId));
     final currentUser = ref.watch(authProvider);
+    final isRootTab = !Navigator.of(context).canPop();
 
     final canCreateOwnProfile =
         currentUser != null &&
@@ -172,165 +170,171 @@ class _EditTutorProfileScreenState
         title: Text(
           tutor == null ? 'Create Tutor Profile' : 'Edit Tutor Profile',
         ),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (tutor == null)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    'Complete your tutor profile to make your services '
-                    'available to students and parents.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-              ),
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Full name',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Enter your name'
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _bioController,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Biography',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Enter your biography'
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _schoolController,
-              decoration: const InputDecoration(
-                labelText: 'School / University',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Enter your school'
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _fieldController,
-              decoration: const InputDecoration(
-                labelText: 'Field of study',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Enter your field of study'
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<EducationStatus>(
-              initialValue: _educationStatus,
-              decoration: const InputDecoration(
-                labelText: 'Education status',
-                border: OutlineInputBorder(),
-              ),
-              items: EducationStatus.values.map((status) {
-                return DropdownMenuItem(
-                  value: status,
-                  child: Text(
-                    status == EducationStatus.learning
-                        ? 'Currently learning'
-                        : 'Graduated',
-                  ),
-                );
-              }).toList(),
-              onChanged: _saving
-                  ? null
-                  : (value) {
-                      if (value != null) {
-                        setState(() => _educationStatus = value);
-                      }
-                    },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _priceController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Hourly price (ETB)',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                final price = double.tryParse(value ?? '');
-                if (price == null || price <= 0) {
-                  return 'Enter a valid price';
+        actions: [
+          if (isRootTab && currentUser != null)
+            IconButton(
+              tooltip: 'Sign out',
+              icon: const Icon(Icons.logout),
+              onPressed: () async {
+                await ref.read(authProvider.notifier).signOut();
+                if (context.mounted) {
+                  context.go('/auth');
                 }
-                return null;
               },
             ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _availabilityController,
-              decoration: const InputDecoration(
-                labelText: 'Availability',
-                hintText: 'Monday, Wednesday, Saturday',
-                helperText: 'Separate available days with commas.',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            Text(
-              'Subjects you teach',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            RemoteSubjectsView(
-              builder: (subjects) => Wrap(
-                spacing: 8,
-                children: [
-                  for (final subject in subjects)
-                    FilterChip(
-                      label: Text(subject.name),
-                      selected: _subjectIds.contains(subject.id),
-                      onSelected: (selected) => setState(() {
-                        if (selected) {
-                          _subjectIds.add(subject.id);
-                        } else {
-                          _subjectIds.remove(subject.id);
-                        }
-                      }),
+        ],
+      ),
+      body: ResponsiveBody(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (tutor == null) ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      'Complete your tutor profile to make your services '
+                      'available to students and parents.',
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(labelText: 'Full name'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter your name'
+                    : null,
               ),
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: _saving ? null : () => _save(profile),
-              icon: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save),
-              label: Text(
-                _saving
-                    ? 'Saving...'
-                    : tutor == null
-                    ? 'Create Profile'
-                    : 'Save Changes',
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _bioController,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Biography'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter your biography'
+                    : null,
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _schoolController,
+                decoration: const InputDecoration(
+                  labelText: 'School / University',
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter your school'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _fieldController,
+                decoration: const InputDecoration(labelText: 'Field of study'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter your field of study'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<EducationStatus>(
+                initialValue: _educationStatus,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Education status',
+                ),
+                items: EducationStatus.values.map((status) {
+                  return DropdownMenuItem(
+                    value: status,
+                    child: Text(
+                      status == EducationStatus.learning
+                          ? 'Currently learning'
+                          : 'Graduated',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }).toList(),
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() => _educationStatus = value);
+                        }
+                      },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Hourly price (ETB)',
+                ),
+                validator: (value) {
+                  final price = double.tryParse(value ?? '');
+                  if (price == null || price <= 0) {
+                    return 'Enter a valid price';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _availabilityController,
+                decoration: const InputDecoration(
+                  labelText: 'Availability',
+                  hintText: 'Monday, Wednesday, Saturday',
+                  helperText: 'Separate available days with commas.',
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Subjects you teach',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              RemoteSubjectsView(
+                builder: (subjects) => Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final subject in subjects)
+                      FilterChip(
+                        label: Text(subject.name),
+                        selected: _subjectIds.contains(subject.id),
+                        onSelected: (selected) => setState(() {
+                          if (selected) {
+                            _subjectIds.add(subject.id);
+                          } else {
+                            _subjectIds.remove(subject.id);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: _saving ? null : () => _save(profile),
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save),
+                label: Text(
+                  _saving
+                      ? 'Saving...'
+                      : tutor == null
+                      ? 'Create Profile'
+                      : 'Save Changes',
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

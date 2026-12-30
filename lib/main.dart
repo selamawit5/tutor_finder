@@ -15,6 +15,7 @@ import 'package:tutor_finder/features/reviews/data/firestore_review_repository.d
 import 'package:tutor_finder/features/reviews/presentation/reviews_provider.dart';
 import 'package:tutor_finder/features/tutors/data/cached_tutor_repository.dart';
 import 'package:tutor_finder/features/tutors/data/firestore_tutor_repository.dart';
+import 'package:tutor_finder/features/tutors/data/shared_prefs_ai_consent_repository.dart';
 import 'package:tutor_finder/features/tutors/data/shared_prefs_filter_repository.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 import 'package:tutor_finder/firebase_options.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = await SharedPreferences.getInstance();
   final filterPreferencesRepository = SharedPrefsFilterRepository(preferences);
+  final aiConsentRepository = SharedPrefsAiConsentRepository(preferences);
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
@@ -61,6 +63,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWith((ref) => authRepository),
+        aiConsentRepositoryProvider.overrideWith((ref) => aiConsentRepository),
         tutorRepositoryProvider.overrideWith((ref) => tutorRepository),
         filterPreferencesRepositoryProvider.overrideWith(
           (ref) => filterPreferencesRepository,

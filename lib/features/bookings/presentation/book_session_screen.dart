@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutor_finder/core/data/fake_seed_data.dart';
 import 'package:tutor_finder/core/errors/app_exception.dart';
+import 'package:tutor_finder/core/theme/responsive_body.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/bookings/presentation/bookings_provider.dart';
 import 'package:tutor_finder/features/tutors/presentation/subject_providers.dart';
@@ -74,6 +75,7 @@ class BookSessionScreen extends ConsumerWidget {
                     : seedSubjects));
     final currentUser = ref.watch(authProvider);
     final selection = ref.watch(bookSessionSelectionProvider);
+    final theme = Theme.of(context);
 
     if (tutorsAsync.isLoading && !tutorsAsync.hasValue) {
       return Scaffold(
@@ -151,130 +153,129 @@ class BookSessionScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Book a Session')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: ListView(
-          children: [
-            Card(
-              child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person)),
-                title: Text(tutor.name),
-                subtitle: Text(
-                  '${tutor.school} \u2022 '
-                  '${tutor.pricePerHour.toStringAsFixed(0)} ETB/hr',
+      body: ResponsiveBody(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ListView(
+            children: [
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.person)),
+                  title: Text(tutor.name),
+                  subtitle: Text(
+                    '${tutor.school} \u2022 '
+                    '${tutor.pricePerHour.toStringAsFixed(0)} ETB/hr',
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              '1. Choose Subject',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            if (remoteSubjectsAsync.hasError && tutorSubjects.isEmpty)
-              Row(
-                children: [
-                  const Expanded(child: Text('Could not load subjects.')),
-                  TextButton(
-                    onPressed: () => ref.invalidate(remoteSubjectsProvider),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              )
-            else if (tutorSubjects.isEmpty)
-              const Text('No subjects listed for this tutor yet.')
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: tutorSubjects.map((subject) {
-                  final isSelected = selectedSubjectId == subject.id;
-                  return ChoiceChip(
-                    label: Text('${subject.name} (${subject.gradeLevel})'),
-                    selected: isSelected,
-                    onSelected: selection.isSubmitting
-                        ? null
-                        : (_) {
-                            ref
-                                .read(bookSessionSelectionProvider.notifier)
-                                .selectSubject(subject.id);
-                          },
-                  );
-                }).toList(),
-              ),
-            const SizedBox(height: 20),
-            const Text(
-              '2. Choose Free Time',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            if (tutor.availability.isEmpty)
-              const Text('No available time slots listed.')
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: tutor.availability.map((slot) {
-                  final isSelected = selectedTimeSlot == slot;
-                  return ChoiceChip(
-                    label: Text(slot),
-                    selected: isSelected,
-                    onSelected: selection.isSubmitting
-                        ? null
-                        : (_) {
-                            ref
-                                .read(bookSessionSelectionProvider.notifier)
-                                .selectTimeSlot(slot);
-                          },
-                  );
-                }).toList(),
-              ),
-            if (selection.submitError != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                selection.submitError!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              const SizedBox(height: 20),
+              Text('1. Choose Subject', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              if (remoteSubjectsAsync.hasError && tutorSubjects.isEmpty)
+                Row(
+                  children: [
+                    const Expanded(child: Text('Could not load subjects.')),
+                    TextButton(
+                      onPressed: () => ref.invalidate(remoteSubjectsProvider),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                )
+              else if (tutorSubjects.isEmpty)
+                const Text('No subjects listed for this tutor yet.')
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: tutorSubjects.map((subject) {
+                    final isSelected = selectedSubjectId == subject.id;
+                    return ChoiceChip(
+                      label: Text('${subject.name} (${subject.gradeLevel})'),
+                      selected: isSelected,
+                      onSelected: selection.isSubmitting
+                          ? null
+                          : (_) {
+                              ref
+                                  .read(bookSessionSelectionProvider.notifier)
+                                  .selectSubject(subject.id);
+                            },
+                    );
+                  }).toList(),
+                ),
+              const SizedBox(height: 20),
+              Text('2. Choose Free Time', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              if (tutor.availability.isEmpty)
+                const Text('No available time slots listed.')
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: tutor.availability.map((slot) {
+                    final isSelected = selectedTimeSlot == slot;
+                    return ChoiceChip(
+                      label: Text(slot),
+                      selected: isSelected,
+                      onSelected: selection.isSubmitting
+                          ? null
+                          : (_) {
+                              ref
+                                  .read(bookSessionSelectionProvider.notifier)
+                                  .selectTimeSlot(slot);
+                            },
+                    );
+                  }).toList(),
+                ),
+              if (selection.submitError != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  selection.submitError!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: 28),
+              FilledButton.icon(
+                icon: selection.isSubmitting
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send),
+                label: Text(
+                  selection.isSubmitting
+                      ? 'Sending...'
+                      : 'Send Booking Request',
+                ),
+                onPressed:
+                    selection.isSubmitting ||
+                        selectedSubjectId == null ||
+                        selectedTimeSlot == null
+                    ? null
+                    : () async {
+                        final selectedStart = _parseTimeSlot(selectedTimeSlot);
+                        final ok = await ref
+                            .read(bookSessionSelectionProvider.notifier)
+                            .submitBooking(
+                              requestedById: activeUser.id,
+                              studentName: activeUser.name,
+                              tutorId: tutor.userId,
+                              subjectId: selectedSubjectId,
+                              start: selectedStart,
+                            );
+                        if (!ok || !context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Request sent to ${tutor.name} for '
+                              '$selectedTimeSlot',
+                            ),
+                          ),
+                        );
+                        context.go('/bookings');
+                      },
               ),
             ],
-            const SizedBox(height: 28),
-            FilledButton.icon(
-              icon: selection.isSubmitting
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.send),
-              label: Text(
-                selection.isSubmitting ? 'Sending...' : 'Send Booking Request',
-              ),
-              onPressed:
-                  selection.isSubmitting ||
-                      selectedSubjectId == null ||
-                      selectedTimeSlot == null
-                  ? null
-                  : () async {
-                      final selectedStart = _parseTimeSlot(selectedTimeSlot);
-                      final ok = await ref
-                          .read(bookSessionSelectionProvider.notifier)
-                          .submitBooking(
-                            requestedById: activeUser.id,
-                            studentName: activeUser.name,
-                            tutorId: tutor.userId,
-                            subjectId: selectedSubjectId,
-                            start: selectedStart,
-                          );
-                      if (!ok || !context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Request sent to ${tutor.name} for $selectedTimeSlot',
-                          ),
-                        ),
-                      );
-                      context.go('/bookings');
-                    },
-            ),
-          ],
+          ),
         ),
       ),
     );

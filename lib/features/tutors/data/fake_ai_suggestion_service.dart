@@ -35,11 +35,11 @@ class FakeAiSuggestionService implements AiSuggestionService {
   static const _fallbackCount = 3;
 
   @override
-  AiSuggestionResult suggest(
+  Future<AiSuggestionResult> suggest(
     String problem, {
     required List<TutorProfile> tutors,
     required List<Subject> subjects,
-  }) {
+  }) async {
     final text = problem.toLowerCase();
 
     Subject? bestSubject;

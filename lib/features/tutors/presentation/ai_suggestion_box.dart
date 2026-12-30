@@ -5,10 +5,7 @@ import 'package:tutor_finder/core/utils/initials.dart';
 import 'package:tutor_finder/features/tutors/domain/ai_suggestion_service.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 
-/// "Ask AI to Match a Tutor" box shown on the Find Tutors screen.
-///
-/// The suggestion lives in [aiSuggestionProvider]; this widget only owns the
-/// text controller, so it is a [ConsumerStatefulWidget] without `setState`.
+/// AI tutor matching with explicit, persistent consent for Live AI.
 class AiSuggestionBox extends ConsumerStatefulWidget {
   const AiSuggestionBox({super.key});
 
@@ -25,13 +22,63 @@ class _AiSuggestionBoxState extends ConsumerState<AiSuggestionBox> {
     super.dispose();
   }
 
-  void _suggest() {
+  Future<void> _suggest() async {
     if (_problemController.text.trim().isEmpty ||
         ref.read(aiSuggestionProvider).isLoading) {
       return;
     }
+
     FocusScope.of(context).unfocus();
-    ref.read(aiSuggestionProvider.notifier).suggest(_problemController.text);
+
+    var consent = await ref.read(aiConsentRepositoryProvider).getConsent();
+    if (mounted == false) return;
+
+    if (consent == null) {
+      consent = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Choose how AI suggestions work'),
+          content: const Text(
+            'Live AI sends your problem description and the names of '
+            'available subjects to our AI backend to generate a suggestion. '
+            'Your name, email, and tutor profile information are not sent '
+            'as part of this request.\n\n'
+            'You can choose local suggestions instead. They use keyword '
+            'matching on this device and do not send your problem to the '
+            'AI backend. You can change this choice later.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Use Local'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Enable Live AI'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || consent == null) return;
+
+      await ref.read(aiConsentRepositoryProvider).setConsent(consent);
+      ref.invalidate(aiConsentProvider);
+    }
+
+    if (!mounted) return;
+
+    await ref
+        .read(aiSuggestionProvider.notifier)
+        .suggest(_problemController.text);
+  }
+
+  Future<void> _changeConsent(bool enabled) async {
+    await ref.read(aiConsentRepositoryProvider).setConsent(enabled);
+    ref.invalidate(aiConsentProvider);
+
+    // Clear an old result so the next suggestion clearly uses the new choice.
+    ref.read(aiSuggestionProvider.notifier).clear();
   }
 
   void _clear() {
@@ -42,6 +89,8 @@ class _AiSuggestionBoxState extends ConsumerState<AiSuggestionBox> {
   @override
   Widget build(BuildContext context) {
     final suggestion = ref.watch(aiSuggestionProvider);
+    final consentState = ref.watch(aiConsentProvider);
+    final consent = consentState.asData?.value;
     final isLoading = suggestion.isLoading;
     final result = suggestion.hasError ? null : suggestion.value;
     final theme = Theme.of(context);
@@ -73,7 +122,26 @@ class _AiSuggestionBoxState extends ConsumerState<AiSuggestionBox> {
                 color: colors.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Use Live AI'),
+              subtitle: Text(
+                consentState.isLoading
+                    ? 'Loading your saved preference...'
+                    : consent == null
+                    ? 'Submit your first suggestion to choose your AI preference.'
+                    : consent == true
+                    ? 'Enabled. Your problem and subject names may be '
+                          'sent to the AI backend.'
+                    : 'Disabled. Suggestions use local keyword matching.',
+              ),
+              value: consent == true,
+              onChanged: consentState.isLoading || consent == null
+                  ? null
+                  : _changeConsent,
+            ),
+            const SizedBox(height: 4),
             ValueListenableBuilder<TextEditingValue>(
               valueListenable: _problemController,
               builder: (context, value, _) {
@@ -129,6 +197,20 @@ class _AiSuggestionBoxState extends ConsumerState<AiSuggestionBox> {
               const SizedBox(height: 16),
               const Divider(height: 1),
               const SizedBox(height: 16),
+              if (result.source == AiSuggestionSource.local && consent == false)
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'Live AI is off. This suggestion uses local matching; '
+                    'your problem was not sent to the AI backend.',
+                  ),
+                ),
+              if (result.source == AiSuggestionSource.local && consent == false)
+                const SizedBox(height: 8),
               _SuggestionResult(result: result),
             ],
           ],
@@ -148,6 +230,7 @@ class _SuggestionResult extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final subjectName = result.subjectName;
+    final isLive = result.source == AiSuggestionSource.live;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,6 +243,13 @@ class _SuggestionResult extends StatelessWidget {
               avatar: Icon(Icons.auto_awesome, size: 18, color: colors.primary),
               label: const Text('AI Suggestion'),
             ),
+            Chip(
+              avatar: Icon(
+                isLive ? Icons.cloud_done_outlined : Icons.phone_android,
+                size: 18,
+              ),
+              label: Text(isLive ? 'Live AI' : 'Local'),
+            ),
             if (subjectName != null)
               Chip(
                 avatar: const Icon(Icons.menu_book_outlined, size: 18),
@@ -170,10 +260,22 @@ class _SuggestionResult extends StatelessWidget {
         const SizedBox(height: 8),
         Text(result.reason, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 8),
-        Text(
-          'Not a real assistant yet: suggestions are based on keywords.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colors.onSurfaceVariant,
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            isLive
+                ? 'Generated by Live AI. The problem description and subject '
+                      'names were sent to the AI backend.'
+                : 'Generated locally using keyword matching. Your problem '
+                      'was not sent to the AI backend.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
           ),
         ),
         const SizedBox(height: 12),
