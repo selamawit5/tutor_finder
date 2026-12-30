@@ -66,6 +66,10 @@ class AuthNotifier extends Notifier<AppUser?> {
     state = await _repository.signIn(email: user.email, role: user.role);
   }
 
+  Future<void> updatePhotoUrl(String photoUrl) async {
+    state = await _repository.updatePhotoUrl(photoUrl);
+  }
+
   Future<void> signOut() async {
     await _repository.signOut();
     state = null;
