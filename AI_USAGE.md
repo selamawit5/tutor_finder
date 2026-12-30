@@ -38,3 +38,24 @@ topics that the team needed to understand.
 hang (disabled for the subject list), and a test draft that did not compile.
 
 The team is responsible for understanding and verifying its implementation.
+
+## Final Submission — AI Usage
+
+AI assistance was used to write the code for this milestone. Each member
+reviewed, verified, and merged their own changes through pull requests and
+code reviews.
+
+| Files | Member | AI-use level | Verified by |
+|---|---|---|---|
+| backend, AI consent-aware suggestions, privacy and decisions docs | Melkamu | 3 Draft and verify | `flutter analyze`, `flutter test`, `dart test` |
+| release, flavours, icon and splash, accessibility and release docs, repository tests | Selamawit | 3 Draft and verify | `flutter analyze`, `flutter test`, integration tests |
+| repository failure-path tests, camera profile photo upload | Rediet | 3 Draft and verify | `flutter analyze`, `flutter test` |
+| CI, cached tutor repository, filters, integration tests, camera permissions, README | Tsegaye | 3 Draft and verify | CI on GitHub, `flutter analyze --fatal-infos`, `flutter test` |
+
+**Problems found in AI output:** integration test drafts assumed the app
+starts signed out and tapped widgets off screen; a newer local Flutter
+regenerated platform files (removed to stay on 3.47.7); and the README check
+found the Firestore emulator and REST backend both defaulted to port 8080
+(backend now uses 8081).
+
+The team is responsible for understanding and verifying its implementation.
