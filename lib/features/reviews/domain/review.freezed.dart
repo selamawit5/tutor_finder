@@ -220,7 +220,7 @@ return $default(_that.id,_that.bookingId,_that.reviewerId,_that.reviewerName,_th
 
 class _Review implements Review {
   const _Review({required this.id, required this.bookingId, required this.reviewerId, required this.reviewerName, required this.tutorId, required this.rating, required this.comment, required this.createdAt});
-
+  
 
 @override final  String id;
 @override final  String bookingId;

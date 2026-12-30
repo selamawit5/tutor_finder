@@ -2,13 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutor_finder/features/tutors/domain/filter_preferences_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutor_finder/core/errors/app_exception.dart';
 import 'package:tutor_finder/features/tutors/domain/subject.dart';
+import 'package:tutor_finder/features/tutors/domain/tutor_filter.dart';
 import 'package:tutor_finder/features/tutors/domain/subject_repository.dart';
 import 'package:tutor_finder/features/tutors/presentation/subject_filter_bar.dart';
 import 'package:tutor_finder/features/tutors/presentation/subject_providers.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
+
+class _FakeFilterPreferencesRepository implements FilterPreferencesRepository {
+  @override
+  Future<TutorFilter> getLastFilter() async => const TutorFilter();
+
+  @override
+  Future<void> saveLastFilter(TutorFilter filter) async {}
+
+  @override
+  Future<void> clearFilter() async {}
+}
 
 const _subjects = [
   Subject(
@@ -49,7 +62,12 @@ Future<ProviderContainer> _pumpBar(
   _FakeSubjectRepository repository,
 ) async {
   final container = ProviderContainer(
-    overrides: [subjectRepositoryProvider.overrideWithValue(repository)],
+    overrides: [
+      subjectRepositoryProvider.overrideWithValue(repository),
+      filterPreferencesRepositoryProvider.overrideWithValue(
+        _FakeFilterPreferencesRepository(),
+      ),
+    ],
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(

@@ -9,12 +9,15 @@ import 'package:tutor_finder/features/auth/presentation/sign_in_screen.dart';
 import 'package:tutor_finder/features/bookings/presentation/book_session_screen.dart';
 import 'package:tutor_finder/features/bookings/presentation/my_bookings_screen.dart';
 import 'package:tutor_finder/features/reviews/presentation/leave_review_screen.dart';
+import 'package:tutor_finder/features/tutors/domain/filter_preferences_repository.dart';
 import 'package:tutor_finder/features/tutors/domain/subject.dart';
 import 'package:tutor_finder/features/tutors/domain/subject_repository.dart';
+import 'package:tutor_finder/features/tutors/domain/tutor_filter.dart';
 import 'package:tutor_finder/features/tutors/presentation/edit_tutor_profile_screen.dart';
 import 'package:tutor_finder/features/tutors/presentation/find_tutors_screen.dart';
 import 'package:tutor_finder/features/tutors/presentation/subject_providers.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutor_profile_screen.dart';
+import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
 
 class _StubSubjectRepository implements SubjectRepository {
   @override
@@ -22,6 +25,17 @@ class _StubSubjectRepository implements SubjectRepository {
     SubjectType? type,
     String? gradeLevel,
   }) async => seedSubjects;
+}
+
+class _StubFilterPreferencesRepository implements FilterPreferencesRepository {
+  @override
+  Future<TutorFilter> getLastFilter() async => const TutorFilter();
+
+  @override
+  Future<void> saveLastFilter(TutorFilter filter) async {}
+
+  @override
+  Future<void> clearFilter() async {}
 }
 
 void main() {
@@ -52,6 +66,9 @@ void main() {
                 isFirebaseModeProvider.overrideWith((ref) => false),
                 subjectRepositoryProvider.overrideWithValue(
                   _StubSubjectRepository(),
+                ),
+                filterPreferencesRepositoryProvider.overrideWithValue(
+                  _StubFilterPreferencesRepository(),
                 ),
               ],
               child: MaterialApp(
@@ -88,6 +105,9 @@ void main() {
   testWidgets(
     'App shell switches between NavigationBar (360px) and NavigationRail (900px)',
     (tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       for (final size in const [Size(360, 800), Size(900, 800)]) {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
@@ -101,6 +121,9 @@ void main() {
               ),
               subjectRepositoryProvider.overrideWithValue(
                 _StubSubjectRepository(),
+              ),
+              filterPreferencesRepositoryProvider.overrideWithValue(
+                _StubFilterPreferencesRepository(),
               ),
             ],
             child: Consumer(
@@ -124,9 +147,6 @@ void main() {
           expect(find.byType(NavigationRail), findsNothing);
         }
       }
-
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
     },
   );
 }

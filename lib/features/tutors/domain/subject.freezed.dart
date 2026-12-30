@@ -216,7 +216,7 @@ return $default(_that.id,_that.name,_that.type,_that.gradeLevel);case _:
 
 class _Subject implements Subject {
   const _Subject({required this.id, required this.name, required this.type, required this.gradeLevel});
-
+  
 
 @override final  String id;
 @override final  String name;

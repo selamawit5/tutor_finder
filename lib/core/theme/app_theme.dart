@@ -77,7 +77,11 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
   AppStatusColors lerp(ThemeExtension<AppStatusColors>? other, double t) {
     if (other is! AppStatusColors) return this;
     return AppStatusColors(
-      pendingContainer: Color.lerp(pendingContainer, other.pendingContainer, t)!,
+      pendingContainer: Color.lerp(
+        pendingContainer,
+        other.pendingContainer,
+        t,
+      )!,
       onPendingContainer: Color.lerp(
         onPendingContainer,
         other.onPendingContainer,

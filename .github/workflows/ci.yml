@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App - analyse and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+      - run: flutter pub get
+
+      - name: Check generated files are up to date
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          git diff --exit-code -- '*.g.dart' '*.freezed.dart' || {
+            echo "::error::Generated files are out of date. Run: dart run build_runner build --delete-conflicting-outputs"
+            exit 1
+          }
+
+      - name: Check formatting
+        run: |
+          dart format --output=none --set-exit-if-changed \
+            $(git ls-files '*.dart' | grep -v -e '\.g\.dart$' -e '\.freezed\.dart$')
+
+      - name: Analyse
+        run: flutter analyze --fatal-infos
+
+      - name: Test with coverage
+        run: flutter test --coverage
+
+      # Generated files are left out of the report; the project floor is 60 %.
+      - name: Check coverage
+        run: |
+          awk '/^SF:/ { skip = ($0 ~ /\.(g|freezed)\.dart$/) } !skip' \
+            coverage/lcov.info > coverage/lcov.filtered.info
+          percent=$(awk -F: '/^LF:/ { found += $2 } /^LH:/ { hit += $2 }
+            END { printf "%.1f", 100 * hit / found }' coverage/lcov.filtered.info)
+          echo "Line coverage: $percent%"
+          awk -v p="$percent" 'BEGIN { exit (p >= 60) ? 0 : 1 }' || {
+            echo "::error::Coverage $percent% is below the required 60%"
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-coverage
+          path: coverage/lcov.filtered.info
+
+  backend:
+    name: Backend - analyse and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+
+      - run: dart pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyse
+        run: dart analyze --fatal-infos
+
+      - name: Test with coverage
+        run: dart test --coverage-path=coverage/lcov.info
+
+      - name: Check coverage
+        run: |
+          percent=$(awk -F: '/^LF:/ { found += $2 } /^LH:/ { hit += $2 }
+            END { printf "%.1f", 100 * hit / found }' coverage/lcov.info)
+          echo "Line coverage: $percent%"
+          awk -v p="$percent" 'BEGIN { exit (p >= 80) ? 0 : 1 }' || {
+            echo "::error::Coverage $percent% is below the required 80%"
+            exit 1
+          }
