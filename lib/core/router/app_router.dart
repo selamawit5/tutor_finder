@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tutor_finder/core/theme/responsive_body.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/auth/presentation/sign_in_screen.dart';
@@ -23,9 +24,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       return authState.when(
         loading: () => null,
-        error: (error, stackTrace) {
-          return isAuthRoute ? null : '/auth';
-        },
+        error: (error, stackTrace) => isAuthRoute ? null : '/auth',
         data: (user) {
           if (user == null) {
             return isAuthRoute ? null : '/auth';
@@ -102,7 +101,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       if (user != null && user.role == UserRole.tutor) {
                         return EditTutorProfileScreen(tutorId: user.id);
                       }
-                      return _AccountOverviewScreen(user: user);
+                      return AccountOverviewScreen(user: user);
                     },
                   );
                 },
@@ -122,8 +121,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-class _AccountOverviewScreen extends ConsumerWidget {
-  const _AccountOverviewScreen({required this.user});
+class AccountOverviewScreen extends ConsumerWidget {
+  const AccountOverviewScreen({required this.user, super.key});
 
   final AppUser? user;
 
@@ -131,41 +130,77 @@ class _AccountOverviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = user;
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: currentUser == null
           ? const Center(child: Text('Please sign in to view your profile.'))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Card(
-                  child: ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.person)),
-                    title: Text(currentUser.name),
-                    subtitle: Text(
-                      '${currentUser.email} \u2022 ${currentUser.role.name}',
+          : ResponsiveBody(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 26,
+                            backgroundColor: colors.primaryContainer,
+                            foregroundColor: colors.onPrimaryContainer,
+                            child: const Icon(Icons.person_outline),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  currentUser.name,
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  currentUser.email,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Chip(
+                                  label: Text(
+                                    currentUser.role.name.toUpperCase(),
+                                    style: theme.textTheme.labelSmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Tutor profile editing is available for tutor accounts.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(height: 16),
+                  Text(
+                    'Tutor profile editing is available for tutor accounts.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await ref.read(authProvider.notifier).signOut();
-                    if (context.mounted) {
-                      context.go('/auth');
-                    }
-                  },
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Sign Out'),
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await ref.read(authProvider.notifier).signOut();
+                      if (context.mounted) {
+                        context.go('/auth');
+                      }
+                    },
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Sign Out'),
+                  ),
+                ],
+              ),
             ),
     );
   }
@@ -176,18 +211,54 @@ class _AppShell extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
+  void _onDestinationSelected(int index) {
+    navigationShell.goBranch(
+      index,
+      initialLocation: index == navigationShell.currentIndex,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
+
+    if (isWide) {
+      return Scaffold(
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: navigationShell.currentIndex,
+              onDestinationSelected: _onDestinationSelected,
+              destinations: const [
+                NavigationRailDestination(
+                  icon: Icon(Icons.search_outlined),
+                  selectedIcon: Icon(Icons.search),
+                  label: Text('Find Tutors'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  selectedIcon: Icon(Icons.calendar_month),
+                  label: Text('My Bookings'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person),
+                  label: Text('Profile'),
+                ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: navigationShell),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
-          );
-        },
+        onDestinationSelected: _onDestinationSelected,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.search_outlined),

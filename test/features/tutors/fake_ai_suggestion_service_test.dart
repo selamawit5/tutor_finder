@@ -56,7 +56,7 @@ final _tutors = [
 
 const _ai = FakeAiSuggestionService();
 
-AiSuggestionResult _suggest(String problem) =>
+Future<AiSuggestionResult> _suggest(String problem) =>
     _ai.suggest(problem, tutors: _tutors, subjects: _subjects);
 
 List<String> _ids(AiSuggestionResult result) =>
@@ -64,44 +64,48 @@ List<String> _ids(AiSuggestionResult result) =>
 
 void main() {
   group('FakeAiSuggestionService', () {
-    test('matches a subject by its extra keywords', () {
-      final result = _suggest("I don't understand Newton's laws");
+    test('matches a subject by its extra keywords', () async {
+      final result = await _suggest("I don't understand Newton's laws");
 
       expect(result.subjectName, 'Physics');
       expect(result.hasMatch, isTrue);
       expect(result.reason, contains('"newton"'));
     });
 
-    test('suggests only tutors of the subject, best rated first', () {
-      expect(_ids(_suggest('help with physics')), ['physicsBest', 'physicsOk']);
+    test('suggests only tutors of the subject, best rated first', () async {
+      expect(_ids(await _suggest('help with physics')), [
+        'physicsBest',
+        'physicsOk',
+      ]);
     });
 
-    test('matching is case-insensitive and allows plurals', () {
-      expect(_suggest('PYTHON loops').subjectName, 'Python Programming');
-      expect(_suggest('solving equations').subjectName, 'Mathematics');
-      expect(_suggest('I hate maths').subjectName, 'Mathematics');
+    test('matching is case-insensitive and allows plurals', () async {
+      expect(
+        (await _suggest('PYTHON loops')).subjectName,
+        'Python Programming',
+      );
+      expect((await _suggest('solving equations')).subjectName, 'Mathematics');
+      expect((await _suggest('I hate maths')).subjectName, 'Mathematics');
     });
 
-    test('only whole words match', () {
-      // "aftermath" contains "math", "enforce" contains "force".
-      expect(_suggest('the aftermath').hasMatch, isFalse);
-      expect(_suggest('enforce the rules').hasMatch, isFalse);
+    test('only whole words match', () async {
+      expect((await _suggest('the aftermath')).hasMatch, isFalse);
+      expect((await _suggest('enforce the rules')).hasMatch, isFalse);
     });
 
-    test('the subject with the most keyword hits wins', () {
-      // One physics word vs three maths words.
-      final result = _suggest('energy in algebra, geometry and calculus');
+    test('the subject with the most keyword hits wins', () async {
+      final result = await _suggest('energy in algebra, geometry and calculus');
 
       expect(result.subjectName, 'Mathematics');
       expect(result.reason, contains('"algebra"'));
     });
 
-    test('a tie keeps the subject listed first', () {
-      expect(_suggest('physics and math').subjectName, 'Physics');
+    test('a tie keeps the subject listed first', () async {
+      expect((await _suggest('physics and math')).subjectName, 'Physics');
     });
 
-    test('no match falls back to the top three tutors by rating', () {
-      final result = _suggest('I need help with my homework');
+    test('no match falls back to the top three tutors by rating', () async {
+      final result = await _suggest('I need help with my homework');
 
       expect(result.subjectName, isNull);
       expect(result.hasMatch, isFalse);
@@ -109,8 +113,8 @@ void main() {
       expect(result.reason, contains('top-rated'));
     });
 
-    test('a matched subject with no tutors returns an empty list', () {
-      final result = _suggest('drawing portraits');
+    test('a matched subject with no tutors returns an empty list', () async {
+      final result = await _suggest('drawing portraits');
 
       expect(result.subjectName, 'Drawing');
       expect(result.suggestedTutors, isEmpty);
