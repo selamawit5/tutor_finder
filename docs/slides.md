@@ -11,8 +11,6 @@
 - Parents want trusted tutors with clear prices and free times
 - **Tutor Finder:** search, book, and review tutors in one app
 
-*Speaker: TODO*
-
 ---
 
 ## 2. Live demo
@@ -26,8 +24,6 @@
 
 Backup: screen recording if the demo fails
 
-*Speaker: TODO*
-
 ---
 
 ## 3. Architecture
@@ -38,8 +34,6 @@ Backup: screen recording if the demo fails
   shelf REST backend (subjects + AI), Firebase Storage (photos)
 - Diagram: see `README.md` → Architecture
 
-*Speaker: TODO*
-
 ---
 
 ## 4. Code we are proud of / would change
@@ -48,8 +42,6 @@ Backup: screen recording if the demo fails
   behind the same `TutorRepository` interface
 - **Would change:** TODO (e.g. move photo upload behind a repository interface;
   better permission recovery that opens settings)
-
-*Speaker: TODO*
 
 ---
 
@@ -63,8 +55,6 @@ Backup: screen recording if the demo fails
   - Local keyword matching when Live AI is off or the backend fails
   - Disclosure on every result: Live AI or Local
 
-*Speaker: TODO*
-
 ---
 
 ## 6. Testing and process
@@ -76,8 +66,6 @@ Backup: screen recording if the demo fails
 - GitHub Actions: analyze, format, tests, coverage (app ≥ 60 %, backend ≥ 80 %)
 - Every change through a pull request reviewed by another member
 
-*Speaker: TODO*
-
 ---
 
 ## 7. Release
@@ -86,8 +74,6 @@ Backup: screen recording if the demo fails
 - App icon, splash screen, version number
 - Signed production APK attached to the `final` release
 - `PRIVACY.md` data-safety table, `ACCESSIBILITY.md` check
-
-*Speaker: TODO*
 
 ---
 
@@ -98,4 +84,3 @@ Backup: screen recording if the demo fails
 - AI use: drafts for code, tests and docs; we ran, reviewed and fixed every
   change (see `AI_USAGE.md`, including errors we found)
 
-*Speaker: TODO*
