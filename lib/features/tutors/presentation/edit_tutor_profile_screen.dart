@@ -35,6 +35,7 @@ class _EditTutorProfileScreenState
   bool _initialized = false;
   bool _saving = false;
   bool _uploadingPhoto = false;
+
   String? _photoUrl;
 
   @override
@@ -141,6 +142,7 @@ class _EditTutorProfileScreenState
     if (!_formKey.currentState!.validate()) return;
 
     final price = double.tryParse(_priceController.text.trim());
+
     if (price == null || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter a valid hourly price.')),
@@ -168,13 +170,17 @@ class _EditTutorProfileScreenState
 
     try {
       await ref.read(tutorsProvider.notifier).saveProfile(updatedProfile);
+
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Tutor profile saved successfully!')),
       );
+
       await Navigator.of(context).maybePop();
     } catch (error) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not save tutor profile: $error')),
       );
@@ -278,7 +284,7 @@ class _EditTutorProfileScreenState
                     const SizedBox(height: 20),
                   ],
                 ),
-              if (tutor == null) ...[
+              if (tutor == null)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -289,11 +295,12 @@ class _EditTutorProfileScreenState
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-              ],
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(labelText: 'Full name'),
+                decoration: const InputDecoration(
+                  labelText: 'Full name',
+                  border: OutlineInputBorder(),
+                ),
                 validator: (value) => value == null || value.trim().isEmpty
                     ? 'Enter your name'
                     : null,
@@ -302,7 +309,10 @@ class _EditTutorProfileScreenState
               TextFormField(
                 controller: _bioController,
                 maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Biography'),
+                decoration: const InputDecoration(
+                  labelText: 'Biography',
+                  border: OutlineInputBorder(),
+                ),
                 validator: (value) => value == null || value.trim().isEmpty
                     ? 'Enter your biography'
                     : null,
@@ -312,6 +322,7 @@ class _EditTutorProfileScreenState
                 controller: _schoolController,
                 decoration: const InputDecoration(
                   labelText: 'School / University',
+                  border: OutlineInputBorder(),
                 ),
                 validator: (value) => value == null || value.trim().isEmpty
                     ? 'Enter your school'
@@ -320,7 +331,10 @@ class _EditTutorProfileScreenState
               const SizedBox(height: 16),
               TextFormField(
                 controller: _fieldController,
-                decoration: const InputDecoration(labelText: 'Field of study'),
+                decoration: const InputDecoration(
+                  labelText: 'Field of study',
+                  border: OutlineInputBorder(),
+                ),
                 validator: (value) => value == null || value.trim().isEmpty
                     ? 'Enter your field of study'
                     : null,
@@ -331,6 +345,7 @@ class _EditTutorProfileScreenState
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Education status',
+                  border: OutlineInputBorder(),
                 ),
                 items: EducationStatus.values.map((status) {
                   return DropdownMenuItem(
@@ -339,7 +354,6 @@ class _EditTutorProfileScreenState
                       status == EducationStatus.learning
                           ? 'Currently learning'
                           : 'Graduated',
-                      overflow: TextOverflow.ellipsis,
                     ),
                   );
                 }).toList(),
@@ -359,6 +373,7 @@ class _EditTutorProfileScreenState
                 ),
                 decoration: const InputDecoration(
                   labelText: 'Hourly price (ETB)',
+                  border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   final price = double.tryParse(value ?? '');
@@ -375,9 +390,11 @@ class _EditTutorProfileScreenState
                   labelText: 'Availability',
                   hintText: 'Monday, Wednesday, Saturday',
                   helperText: 'Separate available days with commas.',
+                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 16),
+
               Text(
                 'Subjects you teach',
                 style: Theme.of(context).textTheme.titleMedium,
@@ -386,7 +403,6 @@ class _EditTutorProfileScreenState
               RemoteSubjectsView(
                 builder: (subjects) => Wrap(
                   spacing: 8,
-                  runSpacing: 8,
                   children: [
                     for (final subject in subjects)
                       FilterChip(
