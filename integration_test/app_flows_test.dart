@@ -1,0 +1,193 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tutor_finder/app.dart';
+import 'package:tutor_finder/core/data/fake_seed_data.dart';
+import 'package:tutor_finder/features/auth/data/in_memory_auth_repository.dart';
+import 'package:tutor_finder/features/auth/domain/app_user.dart';
+import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
+import 'package:tutor_finder/features/tutors/data/shared_prefs_filter_repository.dart';
+import 'package:tutor_finder/features/tutors/domain/subject.dart';
+import 'package:tutor_finder/features/tutors/domain/subject_repository.dart';
+import 'package:tutor_finder/features/tutors/presentation/subject_providers.dart';
+import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
+
+class _FakeSubjectRepository implements SubjectRepository {
+  @override
+  Future<List<Subject>> getSubjects({
+    SubjectType? type,
+    String? gradeLevel,
+  }) async => seedSubjects;
+}
+
+/// Starts the whole app signed out, with in-memory repositories (demo mode).
+///
+/// Saved preferences are wiped unless [restart] is true, which keeps them
+/// as an app restart would.
+Future<ProviderContainer> _startApp(
+  WidgetTester tester, {
+  bool restart = false,
+}) async {
+  final authRepository = InMemoryAuthRepository();
+  await authRepository.signOut();
+  if (restart) {
+    // Unmount the previous app so nothing carries over except preferences.
+    await tester.pumpWidget(const SizedBox());
+  } else {
+    SharedPreferences.setMockInitialValues({});
+  }
+  final preferences = await SharedPreferences.getInstance();
+  final container = ProviderContainer(
+    overrides: [
+      authRepositoryProvider.overrideWith((ref) => authRepository),
+      isFirebaseModeProvider.overrideWith((ref) => false),
+      subjectRepositoryProvider.overrideWith((ref) => _FakeSubjectRepository()),
+      filterPreferencesRepositoryProvider.overrideWithValue(
+        SharedPrefsFilterRepository(preferences),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: const TutorFinderApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return container;
+}
+
+AppUser _seedUser(String id) => seedUsers.firstWhere((user) => user.id == id);
+
+/// The button labelled [label] inside the booking card of [studentName].
+Finder _bookingButton(String studentName, String label) => find.descendant(
+  of: find.ancestor(
+    of: find.text('Student: $studentName'),
+    matching: find.byType(Card),
+  ),
+  matching: find.widgetWithText(FilledButton, label),
+);
+
+/// Scrolls the current screen until [finder] is visible, then taps it.
+Future<void> _scrollAndTap(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls [label]'s field into view and types [text] into it.
+Future<void> _fillField(WidgetTester tester, String label, String text) async {
+  final field = find.widgetWithText(TextFormField, label);
+  await tester.ensureVisible(field);
+  await tester.enterText(field, text);
+  await tester.pumpAndSettle();
+}
+
+/// The bottom navigation tab labelled [label].
+Finder _tab(String label) =>
+    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+
+Future<void> _signInAs(
+  WidgetTester tester,
+  ProviderContainer container,
+  String userId,
+) async {
+  await container.read(authProvider.notifier).switchDemoUser(_seedUser(userId));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('search filters are restored after the app restarts', (
+    tester,
+  ) async {
+    final container = await _startApp(tester);
+    await _signInAs(tester, container, 'u2');
+
+    await tester.enterText(find.byType(TextField).first, 'Yonas');
+    await tester.tap(find.widgetWithText(FilterChip, 'Skills'));
+    await tester.pumpAndSettle();
+
+    final restarted = await _startApp(tester, restart: true);
+    await _signInAs(tester, restarted, 'u2');
+
+    final skills = tester.widget<FilterChip>(
+      find.widgetWithText(FilterChip, 'Skills'),
+    );
+    expect(skills.selected, isTrue);
+    expect(find.widgetWithText(TextField, 'Yonas'), findsOneWidget);
+  });
+
+  testWidgets('a new student signs up and lands on Find Tutors', (
+    tester,
+  ) async {
+    await _startApp(tester);
+
+    expect(find.text('Select your role'), findsOneWidget);
+
+    await tester.tap(find.text('New to Tutor Finder? Create Account'));
+    await tester.pumpAndSettle();
+
+    await _fillField(tester, 'Full name', 'Liya Alemu');
+    await _fillField(tester, 'Email address', 'liya@example.com');
+    await _fillField(tester, 'Password', 'secret123');
+    await _scrollAndTap(
+      tester,
+      find.widgetWithText(FilledButton, 'Create Account'),
+    );
+
+    expect(find.text('Select your role'), findsNothing);
+    expect(find.text('Find the right tutor for you'), findsOneWidget);
+  });
+
+  testWidgets('a student books a tutor, the tutor completes it, the student '
+      'leaves a review', (tester) async {
+    final container = await _startApp(tester);
+
+    // Dawit (no earlier bookings) books Abebe Kebede.
+    await _signInAs(tester, container, 'u2');
+    await _scrollAndTap(tester, find.text('Abebe Kebede'));
+    await _scrollAndTap(tester, find.text('Book this tutor'));
+    await _scrollAndTap(tester, find.text('Send Booking Request'));
+    expect(find.textContaining('Request sent to Abebe Kebede'), findsOneWidget);
+
+    // Tutor accepts and completes the request.
+    await _signInAs(tester, container, 't1');
+    await tester.tap(_tab('My Bookings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tutor Requests'));
+    await tester.pumpAndSettle();
+    await tester.tap(_bookingButton('Dawit Tesfaye', 'Accept'));
+    await tester.pumpAndSettle();
+    await tester.tap(_bookingButton('Dawit Tesfaye', 'Mark Completed'));
+    await tester.pumpAndSettle();
+
+    // Dawit reviews the completed session.
+    await _signInAs(tester, container, 'u2');
+    await tester.tap(_tab('My Bookings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Student / Parent'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave a Review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('5 stars'));
+    await tester.pump();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Write a short review'),
+      'Clear explanations and very patient.',
+    );
+    await tester.tap(find.text('Submit Review'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Thanks! Your review was saved.'), findsOneWidget);
+  });
+}
