@@ -144,3 +144,33 @@ PS C:\Users\hp\mobile-application-development-course\tutor_finder> flutter test
 
 ## 4. Analyzer and Test Output (Run on Tagged Commit)
 
+Output from the GitHub Actions run on commit `4876c31` (Flutter 3.47.7, Dart 3.13.5):
+https://github.com/selamawit5/tutor_finder/actions/runs/52863030196
+
+The `final` tag is on the next commit, which only adds this output to `MILESTONE.md`.
+
+```text
+$ flutter --version
+Flutter 3.47.7 • channel stable • https://github.com/flutter/flutter.git
+Tools • Dart 3.13.5 • DevTools 2.60.0
+
+$ flutter pub get
+Resolving dependencies...
+Downloading packages...
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  more 4.9.0 (4.10.0 available)
+  sqlite3 3.9.3 (3.9.5 available)
+  sync_http 0.3.1 (0.3.2 available)
+  test_api 0.7.12 (0.7.16 available)
+Got dependencies!
+
+$ flutter analyze --fatal-infos
+Analyzing tutor_finder...
+No issues found! (ran in 14.7s)
+
+$ flutter test --coverage
+154 tests passed.
+Line coverage: 75.9%
+```
