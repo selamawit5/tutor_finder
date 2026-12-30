@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tutor_finder/core/theme/app_theme.dart';
+import 'package:tutor_finder/core/theme/responsive_body.dart';
 import 'package:tutor_finder/core/utils/initials.dart';
 import 'package:tutor_finder/features/bookings/domain/booking.dart';
 import 'package:tutor_finder/features/reviews/presentation/reviews_provider.dart';
@@ -103,81 +105,86 @@ class _ReviewForm extends ConsumerWidget {
     final theme = Theme.of(context);
     final form = ref.watch(reviewFormProvider(booking.id));
     final notifier = ref.read(reviewFormProvider(booking.id).notifier);
+    final starColor =
+        theme.extension<AppStatusColors>()?.ratingStar ??
+        theme.colorScheme.primary;
     // Locked while saving, and once the review is stored (only a retry of
     // the rating update is left), so the saved text cannot drift.
     final isLocked = form.isSubmitting || form.needsRatingRetry;
 
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: ListView(
-        children: [
-          _SessionCard(booking: booking),
-          const SizedBox(height: 20),
-          Text('How was your session?', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var star = 1; star <= 5; star++)
-                IconButton(
-                  tooltip: '$star star${star == 1 ? '' : 's'}',
-                  iconSize: 36,
-                  onPressed: isLocked ? null : () => notifier.setRating(star),
-                  icon: star <= form.rating
-                      ? Icon(Icons.star, color: theme.colorScheme.primary)
-                      : Icon(
-                          Icons.star_border,
-                          color: theme.colorScheme.outline,
-                        ),
-                ),
-            ],
-          ),
-          Text(
-            form.rating == 0
-                ? 'Tap a star to rate'
-                : _ratingLabels[form.rating - 1],
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: form.ratingError != null
-                  ? theme.colorScheme.error
-                  : theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          if (form.ratingError != null) ...[
+    return ResponsiveBody(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ListView(
+          children: [
+            _SessionCard(booking: booking),
+            const SizedBox(height: 20),
+            Text('How was your session?', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                for (var star = 1; star <= 5; star++)
+                  IconButton(
+                    tooltip: '$star star${star == 1 ? '' : 's'}',
+                    iconSize: 36,
+                    onPressed: isLocked ? null : () => notifier.setRating(star),
+                    icon: star <= form.rating
+                        ? Icon(Icons.star, color: starColor)
+                        : Icon(
+                            Icons.star_border,
+                            color: theme.colorScheme.outline,
+                          ),
+                  ),
+              ],
+            ),
             Text(
-              form.ratingError!,
+              form.rating == 0
+                  ? 'Tap a star to rate'
+                  : _ratingLabels[form.rating - 1],
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: form.ratingError != null
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          ],
-          const SizedBox(height: 20),
-          TextField(
-            controller: commentController,
-            enabled: !isLocked,
-            maxLines: 3,
-            maxLength: reviewCommentMaxLength,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => notifier.clearCommentError(),
-            decoration: InputDecoration(
-              labelText: 'Write a short review',
-              hintText: 'What went well? What could be better?',
-              alignLabelWithHint: true,
-              errorText: form.commentError,
-            ),
-          ),
-          if (form.submitError != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              form.submitError!,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.error,
+            if (form.ratingError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                form.ratingError!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            TextField(
+              controller: commentController,
+              enabled: !isLocked,
+              maxLines: 3,
+              maxLength: reviewCommentMaxLength,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => notifier.clearCommentError(),
+              decoration: InputDecoration(
+                labelText: 'Write a short review',
+                hintText: 'What went well? What could be better?',
+                alignLabelWithHint: true,
+                errorText: form.commentError,
               ),
             ),
+            if (form.submitError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                form.submitError!,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -248,21 +255,30 @@ class _SubmitBar extends ConsumerWidget {
     final isSubmitting = form.isSubmitting;
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: FilledButton.icon(
-          onPressed: isSubmitting ? null : onSubmit,
-          icon: isSubmitting
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(
-                  form.needsRatingRetry
-                      ? Icons.refresh
-                      : Icons.rate_review_outlined,
-                ),
-          label: Text(form.needsRatingRetry ? 'Retry' : 'Submit Review'),
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: isSubmitting ? null : onSubmit,
+                icon: isSubmitting
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        form.needsRatingRetry
+                            ? Icons.refresh
+                            : Icons.rate_review_outlined,
+                      ),
+                label: Text(form.needsRatingRetry ? 'Retry' : 'Submit Review'),
+              ),
+            ),
+          ),
         ),
       ),
     );
