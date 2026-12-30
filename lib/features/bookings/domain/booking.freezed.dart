@@ -221,7 +221,7 @@ return $default(_that.id,_that.requestedById,_that.studentName,_that.tutorId,_th
 
 class _Booking implements Booking {
   const _Booking({required this.id, required this.requestedById, required this.studentName, required this.tutorId, required this.subjectId, required this.start, required this.durationMinutes, required this.status, required this.createdAt});
-
+  
 
 @override final  String id;
 @override final  String requestedById;

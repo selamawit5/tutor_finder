@@ -1,4 +1,4 @@
-﻿import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutor_finder/core/data/fake_seed_data.dart';
 import 'package:tutor_finder/features/tutors/data/firestore_tutor_repository.dart';
@@ -74,9 +74,7 @@ void main() {
 
       await repository.upsertTutorProfile(original);
 
-      final updated = original.copyWith(
-        name: 'Updated Tutor Name',
-      );
+      final updated = original.copyWith(name: 'Updated Tutor Name');
 
       await repository.upsertTutorProfile(updated);
 
@@ -99,10 +97,7 @@ void main() {
     });
 
     test('getSubjects returns an unmodifiable list', () {
-      expect(
-        () => repository.getSubjects().clear(),
-        throwsUnsupportedError,
-      );
+      expect(() => repository.getSubjects().clear(), throwsUnsupportedError);
     });
 
     test('supports custom subjects', () {
@@ -117,4 +112,3 @@ void main() {
     });
   });
 }
-

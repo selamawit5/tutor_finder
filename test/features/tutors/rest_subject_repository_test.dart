@@ -98,6 +98,20 @@ void main() {
     );
   });
 
+  test('a 400 for an unknown type throws NetworkException', () async {
+    final repository = _repository(
+      (_) async => http.Response('{"error": "unknown type"}', 400),
+    );
+
+    await expectLater(
+      repository.getSubjects(type: SubjectType.skill),
+      throwsA(
+        _networkException('answered with an error')
+            .having((e) => e.statusCode, 'statusCode', 400),
+      ),
+    );
+  });
+
   test('malformed JSON throws NetworkException', () async {
     final repository = _repository((_) async => http.Response('not json', 200));
 
