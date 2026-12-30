@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutor_finder/features/auth/data/profile_photo_service.dart';
 import 'package:tutor_finder/features/auth/domain/app_user.dart';
 import 'package:tutor_finder/features/auth/presentation/auth_provider.dart';
 import 'package:tutor_finder/features/tutors/domain/tutor_profile.dart';
@@ -31,6 +32,10 @@ class _EditTutorProfileScreenState
   Set<String> _subjectIds = {};
   bool _initialized = false;
   bool _saving = false;
+  bool _uploadingPhoto = false;
+
+  ProfilePhotoService? _photoService;
+  String? _photoUrl;
 
   @override
   void dispose() {
@@ -73,8 +78,53 @@ class _EditTutorProfileScreenState
     _availabilityController.text = tutor.availability.join(', ');
     _educationStatus = tutor.educationStatus;
     _subjectIds = {...tutor.subjectIds};
+    _photoUrl = tutor.photoUrl;
 
     _initialized = true;
+  }
+
+  Future<void> _takePhoto() async {
+    final currentUser = ref.read(authProvider);
+
+    if (currentUser == null) return;
+
+    setState(() => _uploadingPhoto = true);
+
+    try {
+      final photoService = _photoService ??= ProfilePhotoService();
+      final photo = await photoService.capturePhoto();
+
+      if (photo == null || !mounted) return;
+
+      final downloadUrl = await photoService.uploadPhoto(
+        photo: photo,
+        userId: currentUser.id,
+      );
+
+      if (!mounted) return;
+
+      await ref.read(authProvider.notifier).updatePhotoUrl(downloadUrl);
+
+      if (!mounted) return;
+
+      setState(() {
+        _photoUrl = downloadUrl;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profile photo updated!')));
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not update photo: $error')));
+    } finally {
+      if (mounted) {
+        setState(() => _uploadingPhoto = false);
+      }
+    }
   }
 
   Future<void> _save(TutorProfile tutor) async {
@@ -90,6 +140,7 @@ class _EditTutorProfileScreenState
     }
 
     final updatedProfile = tutor.copyWith(
+      photoUrl: _photoUrl,
       name: _nameController.text.trim(),
       bio: _bioController.text.trim(),
       school: _schoolController.text.trim(),
@@ -178,6 +229,35 @@ class _EditTutorProfileScreenState
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (currentUser != null && currentUser.id == widget.tutorId)
+              Column(
+                children: [
+                  CircleAvatar(
+                    radius: 50,
+                    backgroundImage: _photoUrl != null
+                        ? NetworkImage(_photoUrl!)
+                        : null,
+                    child: _photoUrl == null
+                        ? const Icon(Icons.person, size: 50)
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _uploadingPhoto || _saving ? null : _takePhoto,
+                    icon: _uploadingPhoto
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.camera_alt),
+                    label: Text(
+                      _uploadingPhoto ? 'Uploading photo...' : 'Take Photo',
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ),
             if (tutor == null)
               Card(
                 child: Padding(

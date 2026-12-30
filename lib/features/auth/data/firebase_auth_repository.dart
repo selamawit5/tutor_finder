@@ -167,6 +167,37 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AppUser> updatePhotoUrl(String photoUrl) async {
+    final firebaseUser = _auth.currentUser;
+
+    if (firebaseUser == null || _currentUser == null) {
+      throw const AuthException('No user is currently signed in.');
+    }
+
+    if (photoUrl.trim().isEmpty) {
+      throw const AuthException('Photo URL cannot be empty.');
+    }
+
+    try {
+      await firebaseUser.updatePhotoURL(photoUrl);
+
+      await _users.doc(firebaseUser.uid).update({'photoUrl': photoUrl});
+
+      final updatedUser = _currentUser!.copyWith(photoUrl: photoUrl);
+      _currentUser = updatedUser;
+
+      return updatedUser;
+    } on firebase.FirebaseAuthException catch (error) {
+      throw AuthException(_authErrorMessage(error.code));
+    } on FirebaseException catch (error) {
+      throw AuthException(
+        'Unable to update your profile photo: '
+        '${error.message ?? error.code}',
+      );
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     try {
       await _auth.signOut();

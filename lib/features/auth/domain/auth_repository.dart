@@ -18,6 +18,8 @@ abstract interface class AuthRepository {
     required UserRole role,
   });
 
+  Future<AppUser> updatePhotoUrl(String photoUrl);
+
   Future<void> signOut();
 }
 
