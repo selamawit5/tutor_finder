@@ -1,5 +1,9 @@
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
+
+import 'ai_suggestion_api.dart';
+
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
@@ -16,9 +20,24 @@ const _jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
 ///   `?gradeLevel=...` narrow the list; both must match exactly.
 ///
 /// [subjects] is the parsed content of `data/subjects.json`.
-Handler buildHandler(List<Map<String, Object?>> subjects) {
+Handler buildHandler(
+  List<Map<String, Object?>> subjects, {
+  http.Client? aiClient,
+  String? geminiApiKey,
+  String geminiModel = 'gemini-3.8-flash',
+}) {
+  final client = aiClient ?? http.Client();
   final router = Router()
     ..get('/health', (Request request) => _json({'status': 'ok'}))
+    ..post(
+      '/ai/suggest',
+      (Request request) => handleAiSuggestion(
+        request,
+        client: client,
+        apiKey: geminiApiKey,
+        model: geminiModel,
+      ),
+    )
     ..get('/subjects', (Request request) {
       final type = request.url.queryParameters['type'];
       final gradeLevel = request.url.queryParameters['gradeLevel'];
