@@ -4,6 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutor_finder/features/tutors/presentation/find_tutors_screen.dart';
 import 'package:tutor_finder/features/tutors/presentation/tutor_profile_screen.dart';
+import 'package:tutor_finder/features/tutors/domain/filter_preferences_repository.dart';
+import 'package:tutor_finder/features/tutors/domain/tutor_filter.dart';
+import 'package:tutor_finder/features/tutors/presentation/tutors_provider.dart';
+
+class _FakeFilterPreferencesRepository implements FilterPreferencesRepository {
+  @override
+  Future<TutorFilter> getLastFilter() async => const TutorFilter();
+
+  @override
+  Future<void> saveLastFilter(TutorFilter filter) async {}
+
+  @override
+  Future<void> clearFilter() async {}
+}
 
 void main() {
   testWidgets(
@@ -34,7 +48,14 @@ void main() {
       addTearDown(router.dispose);
 
       await tester.pumpWidget(
-        ProviderScope(child: MaterialApp.router(routerConfig: router)),
+        ProviderScope(
+          overrides: [
+            filterPreferencesRepositoryProvider.overrideWithValue(
+              _FakeFilterPreferencesRepository(),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
       );
       await tester.pumpAndSettle();
 

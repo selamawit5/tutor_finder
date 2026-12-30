@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
 import 'package:tutor_finder/features/tutors/data/fake_ai_suggestion_service.dart';
 import 'package:tutor_finder/features/tutors/data/in_memory_tutor_repository.dart';
+import 'package:tutor_finder/features/tutors/domain/filter_preferences_repository.dart';
 import 'package:tutor_finder/features/tutors/domain/ai_suggestion_service.dart';
 import 'package:tutor_finder/features/tutors/domain/subject.dart';
 import 'package:tutor_finder/features/tutors/domain/tutor_filter.dart';
@@ -14,6 +16,12 @@ final tutorRepositoryProvider = Provider<TutorRepository>(
 final aiSuggestionServiceProvider = Provider<AiSuggestionService>(
   (ref) => const FakeAiSuggestionService(),
 );
+final filterPreferencesRepositoryProvider =
+    Provider<FilterPreferencesRepository>(
+      (ref) => throw UnimplementedError(
+        'FilterPreferencesRepository must be overridden in main.dart',
+      ),
+    );
 
 // ---------------------------------------------------------------------------
 // Tutors
@@ -127,25 +135,74 @@ final subjectByIdProvider = Provider.family<Subject?, String>((ref, id) {
 // ---------------------------------------------------------------------------
 
 class TutorFilterNotifier extends Notifier<TutorFilter> {
+  bool _userChangedFilter = false;
+
   @override
-  TutorFilter build() => const TutorFilter();
+  TutorFilter build() {
+    _loadSavedFilter();
+    return const TutorFilter();
+  }
+
+  Future<void> _loadSavedFilter() async {
+    final repository = ref.read(filterPreferencesRepositoryProvider);
+
+    try {
+      final savedFilter = await repository.getLastFilter();
+
+      if (ref.mounted && !_userChangedFilter) {
+        state = savedFilter;
+      }
+    } catch (error) {
+      debugPrint('Failed to load saved tutor filters: $error');
+    }
+  }
+
+  void _updateFilter(TutorFilter newFilter) {
+    _userChangedFilter = true;
+    state = newFilter;
+    _saveFilter(newFilter);
+  }
+
+  Future<void> _saveFilter(TutorFilter filter) async {
+    try {
+      await ref
+          .read(filterPreferencesRepositoryProvider)
+          .saveLastFilter(filter);
+    } catch (error) {
+      debugPrint('Failed to save tutor filters: $error');
+    }
+  }
 
   void setSearchQuery(String query) =>
-      state = state.copyWith(searchQuery: query);
+      _updateFilter(state.copyWith(searchQuery: query));
 
-  void setSubject(String? subjectId) => state = subjectId == null
-      ? state.copyWith(clearSubjectId: true)
-      : state.copyWith(selectedSubjectId: subjectId);
+  void setSubject(String? subjectId) => _updateFilter(
+    subjectId == null
+        ? state.copyWith(clearSubjectId: true)
+        : state.copyWith(selectedSubjectId: subjectId),
+  );
 
-  void setType(SubjectType? type) => state = type == null
-      ? state.copyWith(clearType: true)
-      : state.copyWith(selectedType: type);
+  void setType(SubjectType? type) => _updateFilter(
+    type == null
+        ? state.copyWith(clearType: true)
+        : state.copyWith(selectedType: type),
+  );
 
-  void setGrade(String? grade) => state = grade == null
-      ? state.copyWith(clearGrade: true)
-      : state.copyWith(selectedGrade: grade);
+  void setGrade(String? grade) => _updateFilter(
+    grade == null
+        ? state.copyWith(clearGrade: true)
+        : state.copyWith(selectedGrade: grade),
+  );
 
-  void clear() => state = const TutorFilter();
+  void clear() {
+    _userChangedFilter = true;
+    state = const TutorFilter();
+
+    final repository = ref.read(filterPreferencesRepositoryProvider);
+    repository.clearFilter().catchError((Object error) {
+      debugPrint('Failed to clear saved tutor filters: $error');
+    });
+  }
 }
 
 final tutorFilterProvider = NotifierProvider<TutorFilterNotifier, TutorFilter>(
