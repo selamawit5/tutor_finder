@@ -20,86 +20,147 @@ Students who struggle with a course often do not know who can help them,
 and good tutors have no easy way to reach students. Tutor Finder connects
 the two in one place.
 
-## Planned features
+## Features
 
-- Sign up and sign in as a student, parent or tutor
-- Search tutors by subject or skill, and filter by grade level
+- Sign up and sign in as a student, parent or tutor (Firebase Auth)
+- Search tutors by name, subject or skill, and filter by type and grade
+  level; the last filter is restored after a restart
 - Tutor profiles: graduated or still learning, school, subjects, free
   times, price and rating
-- Book a session at a time the tutor is free
-- Tutors accept or refuse requests
-- Ratings and reviews after a finished session
-- Last tutor list saved on the phone for slow internet
-- Camera for the tutor profile photo
-- AI tutor suggestions from a short description of the problem
+- Book a session at a time the tutor is free; tutors accept, refuse and
+  mark sessions completed
+- Ratings and reviews after a completed session
+- Offline: the last tutor list is cached on the phone (drift)
+- Camera: tutors take a profile photo; denied or missing camera access
+  shows a clear message
+- AI tutor suggestions from a short problem description, with a consent
+  choice between Live AI (backend) and local keyword matching
+- Light and dark theme, layouts for 360 px phones and 900 px tablets
 
 ## Status
 
-Milestone 1 is complete: all 7 screens from the proposal are implemented and
-navigable via `go_router`, application state is managed in Riverpod providers
-with `freezed` models and in-memory repositories behind interfaces, and all
-unit and widget tests pass cleanly.
+Final submission. Everything above works on Android. See `MILESTONE.md`
+for what is done, `DECISIONS.md` for design decisions and `PRIVACY.md`
+for the data-safety table.
 
-## Setup, architecture and screenshots
+## Screenshots
 
-### Architecture
-The project uses a feature-first layout:
-- `lib/core/` — shared seed data (`fake_seed_data.dart`), `go_router` setup (`app_router.dart`), Material 3 theme (`app_theme.dart`), and helpers.
-- `lib/features/{auth,tutors,bookings,reviews}/{domain,data,presentation}/` — `freezed` models and repository interfaces (`domain`), in-memory implementations (`data`), and Riverpod providers + screens (`presentation`).
-- `backend/` — the Dart `shelf` REST service that serves the subject list.
+<!-- TODO: add screenshots in docs/screenshots/ -->
 
-### Run locally
+## Architecture
 
-Requirements: Flutter 3.47.7 and an Android emulator or phone.
+Feature-first layout: `lib/core/` holds shared config, router, theme and
+the drift database; each feature in `lib/features/{auth,tutors,bookings,reviews}/`
+has `domain` (freezed models and repository interfaces), `data`
+(implementations) and `presentation` (Riverpod providers and screens).
+Screens only talk to providers, and providers only talk to repository
+interfaces, so every data source can be replaced by a fake in tests.
 
-1. Get the app's packages and generate code:
-   ```bash
-   flutter pub get
-   dart run build_runner build --delete-conflicting-outputs
-   ```
-2. Start the REST service in a second terminal (it serves the subject list):
-   ```bash
-   cd backend
-   dart pub get
-   dart run bin/server.dart          # http://localhost:8080
-   curl http://localhost:8080/health # {"status":"ok"}
-   ```
-3. Run the app:
-   ```bash
-   flutter run
-   ```
-   On the Android emulator the app reaches the server at `http://10.0.2.2:8080`
-   (the default). On a phone on the same Wi-Fi, pass your computer's address:
-   ```bash
-   flutter run --dart-define=REST_BASE_URL=http://192.168.1.20:8080
-   ```
-   If the server is not running, the subject filters show an error with a
-   Retry button; the rest of the app still works.
+```mermaid
+flowchart LR
+  UI[Screens] --> P[Riverpod providers]
+  P --> AR[AuthRepository] --> FA[(Firebase Auth)]
+  P --> TR[TutorRepository] --> C[CachedTutorRepository]
+  C --> FS[(Cloud Firestore)]
+  C --> D[(drift cache)]
+  P --> BR[Booking / Review repositories] --> FS
+  P --> SR[SubjectRepository] --> REST[shelf REST backend]
+  P --> AI[AiSuggestionService] -->|consent: Live AI| REST
+  REST --> G[(Gemini API)]
+  AI -->|consent: Local| K[Local keyword matcher]
+  P --> SP[(shared_preferences: filters, AI consent)]
+  P --> CAM[ProfilePhotoService] --> ST[(Firebase Storage)]
+```
 
-The Firebase configuration (`android/app/google-services.json` and
-`lib/firebase_options.dart`, project on the free Spark plan) is in the
-repository, so no Firebase setup is needed.
+## Setup (for a TA)
 
-### Tests and checks
+Requirements: Flutter 3.47.7, an Android emulator or phone, and for the
+development flavour Node.js and Java 17+ (Firebase emulators).
+
+```bash
+flutter pub get
+```
+
+### Flavours
+
+| Flavour | App id | Firebase | REST backend |
+|---|---|---|---|
+| `development` | `com.aau.tutor_finder.dev` | Local emulators | `http://10.0.2.2:8080` (or `DEV_REST_BASE_URL`) |
+| `production` | `com.aau.tutor_finder` | Real project `tutor-finder-52975` | `PROD_REST_BASE_URL` |
+
+### Run the production flavour (simplest)
+
+```bash
+cd backend && dart pub get && dart run bin/server.dart   # terminal 1
+flutter run --flavor production                          # terminal 2
+```
+
+The Firebase configuration is in the repository, so no Firebase setup is
+needed. On a phone, pass your computer's address:
+`--dart-define=PROD_REST_BASE_URL=http://192.168.1.20:8080`.
+
+### Run the development flavour (Firebase emulators)
+
+The Firestore emulator and the REST backend both default to port 8080,
+so start the backend on 8081:
+
+```bash
+npx firebase-tools emulators:start --project tutor-finder-52975  # terminal 1
+cd backend && PORT=8081 dart run bin/server.dart                  # terminal 2
+flutter run --flavor development \
+  --dart-define=DEV_REST_BASE_URL=http://10.0.2.2:8081            # terminal 3
+```
+
+### Live AI (optional)
+
+Live AI needs a Gemini key on the server:
+`GEMINI_API_KEY=... dart run bin/server.dart`. Without it, the server
+reports "Live AI: not configured" and the app falls back to local
+suggestions.
+
+If the REST server is not running, the subject filters show an error with
+a Retry button and the rest of the app still works.
+
+## Tests and checks
 
 ```bash
 flutter analyze --fatal-infos
 flutter test --coverage
+flutter test integration_test          # on an emulator, or -d flutter-tester
 
-cd backend
-dart analyze --fatal-infos
-dart test
+cd backend && dart analyze --fatal-infos && dart test
+
+# Firestore security rules (needs Java 17+)
+npx firebase-tools emulators:exec --project demo-tutor-finder \
+  --only firestore "cd firestore-rules-tests && npm install && npm test"
 ```
 
-### REST service
+GitHub Actions (`.github/workflows/ci.yml`) runs analyze, format, tests and
+coverage (app ≥ 60 %, backend ≥ 80 %) on every push and pull request.
+
+The integration tests cover sign-up, search filters restored after a
+restart, AI suggestions with consent, booking through to a review, and
+editing a tutor profile.
+
+## Release build
+
+Signing reads `android/key.properties`, which is not committed (see
+`RELEASE.md`):
+
+```bash
+flutter build apk --release --flavor production
+```
+
+## REST service
 
 | Method | Path | Returns |
 |---|---|---|
 | GET | `/health` | `{"status": "ok"}` |
 | GET | `/subjects` | All subjects; filter with `?type=school\|skill` and `?gradeLevel=...` |
+| POST | `/ai/suggest` | A subject suggestion for a problem description (Gemini) |
 
-The subject list is in `backend/data/subjects.json`. Set `PORT` to use a port
-other than 8080.
+The subject list is in `backend/data/subjects.json`. Set `PORT` to use a
+port other than 8080.
 
 ## Course
 
